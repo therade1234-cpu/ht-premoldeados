@@ -3622,22 +3622,22 @@ function descargarPresupuestoPDF(){
 // ---- PORTONES ----
 let portonesData=[
   {modelo:'Portón ciego o con acero', nota:'Liso o con agregados metálicos', imgs:[{src:'uploads/porton-ciego-sinescape.jpg',cap:'Sin puerta de escape'},{src:'uploads/porton-ciego-conescape.jpg',cap:'Con puerta de escape'}], filas:[
-    {medida:'2,50 × 2,00', sinPorton:1427580, sinEscape:1492470, porton:1946687, escape:2053120},
-    {medida:'3,00 × 2,00', sinPorton:1505448, sinEscape:1570338, porton:2011590, escape:2115414},
-    {medida:'4,00 × 2,00', sinPorton:2076480, sinEscape:2141370, porton:3036852, escape:3140676}
+    {medida:'2,50 × 2,00', sinPorton:1570338, sinEscape:1641717, porton:2141356, escape:2258432},
+    {medida:'3,00 × 2,00', sinPorton:1655993, sinEscape:1727372, porton:2212749, escape:2326955},
+    {medida:'4,00 × 2,00', sinPorton:2284128, sinEscape:2355507, porton:3340537, escape:3454744}
   ]},
   {modelo:'Portón con visor', nota:'Visor de malla o visor americano', imgs:[{src:'uploads/porton-visor-sinescape.jpg',cap:'Sin puerta de escape'},{src:'uploads/porton-visor-conescape.jpg',cap:'Con puerta de escape'}], filas:[
-    {medida:'2,50 × 2,00', sinPorton:1479492, sinEscape:1544382, porton:1966167, escape:2069991},
-    {medida:'3,00 × 2,00', sinPorton:1544382, sinEscape:1609272, porton:2082969, escape:2186793},
-    {medida:'4,00 × 2,00', sinPorton:2154348, sinEscape:2219238, porton:3108231, escape:3212055}
+    {medida:'2,50 × 2,00', sinPorton:1627441, sinEscape:1698820, porton:2162784, escape:2276990},
+    {medida:'3,00 × 2,00', sinPorton:1698820, sinEscape:1770199, porton:2291266, escape:2405472},
+    {medida:'4,00 × 2,00', sinPorton:2369783, sinEscape:2441162, porton:3419054, escape:3533261}
   ]},
   {modelo:'Portón doble visor', nota:'Doble visor de malla o visor americano', imgs:[{src:'uploads/porton-doble-sinescape.jpg',cap:'Sin puerta de escape'},{src:'uploads/porton-doble-conescape.jpg',cap:'Con puerta de escape'}], filas:[
-    {medida:'2,50 × 2,00', sinPorton:1635228, sinEscape:1700118, porton:2245194, escape:2349018},
-    {medida:'3,00 × 2,00', sinPorton:1739052, sinEscape:1803942, porton:2433375, escape:2537199},
-    {medida:'4,00 × 2,00', sinPorton:2271150, sinEscape:2336040, porton:3387258, escape:3491082}
+    {medida:'2,50 × 2,00', sinPorton:1798751, sinEscape:1870130, porton:2469713, escape:2583920},
+    {medida:'3,00 × 2,00', sinPorton:1912957, sinEscape:1984336, porton:2676713, escape:2790919},
+    {medida:'4,00 × 2,00', sinPorton:2498265, sinEscape:2569644, porton:3725984, escape:3840190}
   ]}
 ];
-let puertasData=[{medida:'1,00 × 2,00', sin:843570, precio:1161531}];
+let puertasData=[{medida:'1,00 × 2,00', sin:927927, precio:1277684}];
 
 function renderPortones(){
   var cont=document.getElementById('portones-tablas');
@@ -3690,7 +3690,7 @@ function renderPortones(){
       '</tbody></table>'+
     '<div style="padding:10px 16px;background:#FDF3EF;font-size:12px;color:#993C1D;font-weight:600;border-top:1px solid #F0D0C0">Puerta peatonal individual</div>'+
   '</div>'+
-  '<div style="font-size:12px;color:#6B6B6B;margin-top:4px;padding:12px 16px;background:#fff;border-radius:10px;border:1px solid #E8E8E8">Medidas en metros (ancho × alto). Precios en pesos. <b style="color:#993C1D">Con puerta de escape</b> = incluye puerta peatonal integrada (+$103.824 en todos los modelos).</div>';
+  '<div style="font-size:12px;color:#6B6B6B;margin-top:4px;padding:12px 16px;background:#fff;border-radius:10px;border:1px solid #E8E8E8">Medidas en metros (ancho × alto). Precios en pesos. <b style="color:#993C1D">Con puerta de escape</b> = incluye puerta peatonal integrada (+$114.206 en todos los modelos).</div>';
 }
 function descargarPortonesPDF(){
   var cont=document.querySelector('#inner-precios-portones .content');
