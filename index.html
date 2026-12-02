@@ -561,6 +561,13 @@ html[data-theme="dark"] .stk-pill.out{background:#3a1a18}
       <div class="home-btn-title">GARANTÍA</div>
       <div class="home-btn-desc">Certificado de garantía para el cliente</div>
     </button>
+    <button class="home-btn rol-vendedor rol-admin" onclick="openPanel('contrato')">
+      <div class="home-btn-icon-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#D85A30" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="22" height="22"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg>
+      </div>
+      <div class="home-btn-title">CONTRATO</div>
+      <div class="home-btn-desc">Contrato de prestación de servicios</div>
+    </button>
     <button class="home-btn rol-admin" onclick="openPanel('admin')">
       <div class="home-btn-icon-wrap">
         <svg viewBox="0 0 24 24" fill="none" stroke="#D85A30" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="22" height="22"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
@@ -1747,6 +1754,7 @@ function openPanel(id){
   else if(id==='precios-portones')renderPortones();
   else if(id==='presupuestos')renderPresupuesto();
   else if(id==='garantia')renderGarantia();
+  else if(id==='contrato')renderContrato();
   else if(id==='presentismo')renderPresentismo();
   else if(id==='nominas'){
     if(typeof pOperarios!=='undefined'){
@@ -3369,6 +3377,88 @@ function descargarGarantiaPDF(){
     var w=210,h=canvas.height*w/canvas.width;pdf.addImage(canvas.toDataURL('image/png'),'PNG',0,0,w,h);
     var cli=(document.getElementById('gar-cliente').value||'cliente').replace(/[^a-z0-9]/gi,'_');
     pdf.save('Garantia_'+cli+'.pdf');
+  });
+}
+
+// ---- CONTRATO ----
+function renderContrato(){
+  var el=document.getElementById('contrato-preview');
+  if(!el)return;
+  var g=function(id){var e=document.getElementById(id);return e?e.value:'';};
+  var cliente=g('con-cliente')||'__________________________';
+  var dni=g('con-dni')||'____________';
+  var sena=g('con-sena')||'30.000';
+  var fRaw=g('con-fecha');
+  var fecha=fRaw?fRaw.split('-').reverse().join('/'):'__/__/____';
+  var P='font-size:12.5px;color:#1A1A1A;line-height:1.55;text-align:justify;margin:0 0 12px';
+  function cl(n,t,b){return '<p style="'+P+'"><b>'+n+') '+t+':</b> '+b+'</p>';}
+  function header(){return ''+
+    '<div style="display:flex;align-items:stretch;margin-bottom:8px">'+
+      '<div style="background:#5A5B5D;padding:14px 26px 14px 30px;display:flex;align-items:center;clip-path:polygon(0 0,100% 0,88% 100%,0 100%)"><span style="font-size:30px;font-weight:900;color:#E8742A;letter-spacing:1px">CONTRATO</span></div>'+
+      '<div style="flex:1;background:#E8742A;display:flex;align-items:center;padding:0 24px;margin-left:-22px"><span style="font-size:22px;font-weight:800;color:#fff;letter-spacing:.5px">CERCOS PREMOLDEADOS DE HORMIGON</span></div>'+
+    '</div>';}
+  el.innerHTML=''+
+  '<div id="contrato-doc" style="width:794px;background:#fff;font-family:Inter,Arial,sans-serif;box-shadow:0 2px 12px rgba(0,0,0,.08);padding:0 0 40px">'+
+    header()+
+    '<div style="padding:0 44px">'+
+      '<div style="font-size:20px;font-weight:900;color:#E8742A;margin:18px 0 18px">FECHA: '+fecha+'</div>'+
+      cl('1','PRESUPUESTO Y SEÑA','<b>'+cliente+'</b> ; ABONO LA SUMA DE: <b>$'+sena+'</b> COMO COMPROMISO DE COMPRA, LO QUE CONGELARÁ EL PRECIO DEL PRESUPUESTO Y PERMITIRÁ ASIGNAR UNA FECHA DE INSTALACIÓN. ESTA SUMA NO ES REEMBOLSABLE BAJO NINGÚN PUNTO DE VISTA PERO SE DESCONTARA DEL TOTAL AL MOMENTO DEL PAGO FINAL.')+
+      cl('2','METODOLOGÍA DE PAGO','LA FORMA DE PAGO SERÁ ACORDADA PREVIAMENTE CON EL CLIENTE. EL CLIENTE DEBERÁ INFORMAR CUALQUIER CAMBIO EN LA METODOLOGÍA DE PAGO CON ANTELACIÓN.')+
+      cl('3','SERVICIOS INCLUIDOS','LA EMPRESA SE COMPROMETE A LA COLOCACIÓN DE CERCOS PREMOLDEADOS, INCLUYENDO MANO DE OBRA, MATERIALES DE AMURE (PIEDRA, CEMENTO, Y ARENA), Y EL TRASLADO DEL MATERIAL.')+
+      '<ul style="margin:-6px 0 12px;padding-left:22px;font-size:12.5px;color:#1A1A1A;line-height:1.55;text-align:justify"><li>NO REALIZAMOS TRABAJOS DE ALBAÑILERÍA, MÁS ALLÁ DE LA INSTALACIÓN DE LOS CERCOS.</li><li>NO QUITAMOS NI INSTALAMOS PORTONES PREVIAMENTE COLOCADOS O POR COLOCAR.</li><li>NO REALIZAMOS TRASPLANTES DE PLANTAS.</li></ul>'+
+      cl('4','TRABAJOS ADICIONALES','CUALQUIER TRABAJO ADICIONAL QUE SURJA DURANTE LA INSTALACIÓN DEBE SER INFORMADO AL ASESOR DE VENTAS PARA QUE SE COTICE DE MANERA INDEPENDIENTE AL COSTO DE INSTALACIÓN DEL CERCO. EL CLIENTE NO PUEDE REALIZAR ACUERDOS DIRECTOS CON EL EQUIPO DE COLOCACIÓN. NO SOMOS JARDINEROS, POR LO QUE CUALQUIER TRABAJO RELACIONADO CON PLANTAS O JARDÍN QUEDA FUERA DE NUESTRO ALCANCE.')+
+      cl('5','DEMOLICIONES Y ACARREOS','LA EMPRESA NO REALIZA EL ACARREO DE MATERIALES RESULTANTES DE DEMOLICIONES, A MENOS QUE EL CLIENTE LO HAYA ACORDADO PREVIAMENTE CON EL ASESOR DE VENTAS Y SE INCLUYA EN EL PRESUPUESTO. EL VOLQUETE DEBE SER CONTRATADO POR CUENTA DEL CLIENTE. SI LOS ESCOMBROS EXCEDEN LA CAPACIDAD DEL VOLQUETE, SERÁN COLOCADOS A UN COSTADO DEL MISMO, SIN RESPONSABILIDAD DE LA EMPRESA.')+
+      cl('6','GARANTÍA','EL PRESUPUESTO INCLUYE UNA GARANTÍA DE 20 AÑOS SOBRE LAS COLUMNAS Y PLACAS, LA GARANTÍA SERÁ DESARROLLADA DE MANERA INDIVIDUAL Y ENTREGADA EL DÍA DE LA OBRA.')+
+      cl('7','DURACIÓN Y PAGOS','SI LA INSTALACIÓN SE EXTIENDE MÁS DE UN DÍA, LOS PAGOS SERÁN PROPORCIONALES AL AVANCE DE LA OBRA. EJEMPLO: SI LA OBRA DURA 3 DÍAS, SE REALIZARÁN 3 PAGOS IGUALES AL FINAL DE CADA DÍA.')+
+      cl('8','PAGOS EN DÓLARES','SI EL CLIENTE DECIDE ABONAR EN DÓLARES, EL PRECIO SE CALCULARÁ CON EL VALOR MAS BAJO DEL DÓLAR BLUE.')+
+      cl('9','MODIFICACIÓN DE LA FECHA DE INSTALACIÓN','LA FECHA DE INSTALACIÓN ASIGNADA PODRÁ SER MODIFICADA POR LA EMPRESA EN CASO DE CONDICIONES CLIMÁTICAS ADVERSAS O CUALQUIER CIRCUNSTANCIA QUE EXCEDA SU CONTROL, LO CUAL SERÁ DEBIDAMENTE INFORMADO AL CLIENTE.')+
+      cl('10','DIVISIÓN DE METROS LINEALES','EL CLIENTE DEBERÁ ACLARAR CON EL VENDEDOR EN CUÁNTOS TRAMOS ESTÁN DIVIDIDOS LOS METROS LINEALES, LA ALTURA Y EL DISEÑO DEL CERCO. ESTA INFORMACIÓN ES ESENCIAL PARA GARANTIZAR UNA CORRECTA PLANIFICACIÓN Y EJECUCIÓN DEL TRABAJO.')+
+      cl('11','CANCELACIÓN DE LA OBRA','NO ES POSIBLE CANCELAR LA OBRA CON MENOS DE UNA SEMANA DE ANTICIPACIÓN. SI EL CLIENTE DECIDE CANCELAR LA OBRA DOS DIAS ANTES O MENOS, SE TOMARAN MEDIDAS NECESARIAS PARA CUBRIR LOS GASTOS INCURRIDOS POR LA EMPRESA (ABONAR ALMENOS EL FLETE).')+
+      cl('12','LOS PANELES DE CERCOS PREMOLDEADOS','SE COMERCIALIZAN EN MÓDULOS DE 2 METROS DE LONGITUD. EN CASO DE QUE LA MEDIDA REQUERIDA NO SEA UN MÚLTIPLO DE 2 METROS, LA COTIZACIÓN Y FACTURACIÓN SE REALIZARÁN CONSIDERANDO LA UNIDAD SUPERIOR MÁS PRÓXIMA DE 2 METROS. ES DECIR, AUN CUANDO LA CANTIDAD SOLICITADA SEA IMPAR O FRACCIONARIA, EL PRECIO SE AJUSTARÁ AL MÓDULO DE 2 METROS.')+
+      cl('13','DELIMITACIÓN DE LA LÍNEA DE INSTALACIÓN','EL PROPIETARIO DEL TERRENO O LA PERSONA QUE CONTRATA EL SERVICIO DEBERÁ INDICAR DE MANERA PRECISA LA LÍNEA DONDE SE INSTALARÁ EL CERCO PREMOLDEADO. HT PREMOLDEADOS NO SE RESPONSABILIZA POR ERRORES DE UBICACIÓN DERIVADOS DE INDICACIONES INCORRECTAS O IMPRECISAS DEL CLIENTE. EN CASO DE QUE EL CLIENTE SOLICITE MODIFICAR LA UBICACIÓN LUEGO DE REALIZADA LA INSTALACIÓN O COMENZADOS LOS TRABAJOS, DICHOS CAMBIOS GENERARÁN COSTOS ADICIONALES. ESTOS COSTOS DEPENDERÁN DE LA CANTIDAD DE METROS A REUBICAR, DEL PERSONAL NECESARIO, DEL MATERIAL EXTRA UTILIZADO, DEL TIEMPO ADICIONAL DE TRABAJO Y DE LAS CONDICIONES DEL TERRENO.')+
+      cl('14','TRABAJOS DE ALBAÑILERÍA','HT PREMOLDEADOS NO REALIZA TRABAJOS DE ALBAÑILERÍA DE NINGÚN TIPO. CUALQUIER TAREA QUE REQUIERA ESTE TIPO DE SERVICIO DEBERÁ SER GESTIONADA Y RESUELTA POR EL CLIENTE DE MANERA EXTERNA Y A SU EXCLUSIVA RESPONSABILIDAD Y COSTO.')+
+      cl('15','CONFIRMACIÓN DE OBRA Y MODIFICACIONES POSTERIORES','EL VENDEDOR ENVIARÁ AL CLIENTE UN PRESUPUESTO FINAL Y REALIZARÁ UN REPASO COMPLETO DE LA OBRA UN DÍA ANTES DE LA INSTALACIÓN. UNA VEZ QUE EL CLIENTE CONFIRME QUE TODO LO DETALLADO ES CORRECTO, CUALQUIER OMISIÓN, ERROR O ELEMENTO FALTANTE — INCLUYENDO ENCADENADO, "GORRITOS" U OTROS DETALLES PREVIAMENTE MENCIONADOS— SERÁ RESPONSABILIDAD EXCLUSIVA DEL CLIENTE. HT PREMOLDEADOS NO REALIZARÁ CARGOS ADICIONALES POR ESTOS ERRORES, PERO TAMPOCO ASUMIRÁ RESPONSABILIDAD ALGUNA SOBRE ELLOS. EN CASO DE QUE EL CLIENTE DESEE AGREGAR MATERIALES, MODIFICAR EL TRABAJO O REALIZAR CUALQUIER CAMBIO UNA VEZ QUE LOS INSTALADORES HAYAN LLEGADO A LA OBRA Y EL CAMIÓN HAYA SALIDO DE LA FÁBRICA, DICHAS MODIFICACIONES IMPLICARÁN UN COSTO ADICIONAL DETERMINADO SEGÚN EL MATERIAL, EL TIEMPO Y LOS RECURSOS NECESARIOS.')+
+      cl('16','FINALIZACIÓN DE OBRA Y OBLIGACIÓN DE PAGO','EN CASO DE QUE SE PRESENTE ALGÚN INCONVENIENTE EN LA OBRA —TALES COMO COLOCACIÓN DE GORRITOS, PINTURA U OTROS DETALLES MENORES— EL CLIENTE DEBERÁ ABONAR LA TOTALIDAD DEL MONTO DE LA OBRA SI EL CERCO PREMOLDEADO FUE INSTALADO EN SU TOTALIDAD. EN AQUELLOS CASOS EN QUE EL CLIENTE ACUERDE CON EL VENDEDOR UN PAGO PENDIENTE EQUIVALENTE AL DIEZ POR CIENTO (10%) DEL MONTO TOTAL, EL CLIENTE DEBERÁ ABONAR EL NOVENTA POR CIENTO (90%) DE LA OBRA AL MOMENTO DE LA INSTALACIÓN. HT PREMOLDEADOS SE COMPROMETE A REGRESAR A LA OBRA PARA FINALIZAR LOS DETALLES PENDIENTES ACORDADOS, SIEMPRE QUE EL CLIENTE HAYA CUMPLIDO CON EL PAGO ESTABLECIDO.')+
+      cl('17','CLÁUSULA – FORMAS DE PAGO Y CONDICIONES','El precio presupuestado corresponde a pago en efectivo. En caso de abonar mediante transferencia bancaria, se aplicará un recargo del 5% sobre el monto total. Los pagos realizados con tarjeta de crédito deberán abonarse en su totalidad antes del inicio de la obra, aplicándose las condiciones y recargos que correspondan según el medio de pago. En caso de realizar el pago en dólares estadounidenses, se tomará como referencia el tipo de cambio comprador del BLUE del día de efectuado el pago. Respecto al estado del dinero recibido en efectivo, en caso de que los billetes se encuentren cara chica, deteriorados, rotos, manchados o en condiciones que dificulten su circulación, se aplicará una quita del 5% sobre el valor nominal de dichos billetes.')+
+      cl('18','Daños menores durante la instalación','HT Premoldeados no se responsabiliza por daños menores que pudieran producirse en pisos, cerámicas, baldosas o contrapisos durante la realización de pozos y colocación de columnas, tales como rajaduras o roturas de una o dos piezas. Estos inconvenientes son propios de las tareas de instalación y del manejo de materiales de gran peso. Los trabajos se realizarán siempre con el mayor cuidado posible, procurando minimizar cualquier daño.')+
+      '<p style="'+P+';margin-top:18px">Yo, <b>'+cliente+' DNI: '+dni+'</b> declaro haber leído en su totalidad el presente contrato de prestación de servicios de HT Premoldeados, comprendiendo cada una de sus cláusulas y condiciones. Asimismo, manifiesto estar plenamente de acuerdo con lo aquí establecido y me comprometo a cumplir todos los requisitos, responsabilidades y obligaciones detalladas. Dejo constancia de que he sido informado sobre el procedimiento de instalación, las delimitaciones de responsabilidad, los costos adicionales en caso de modificaciones, y todas las condiciones generales y particulares del servicio. Firma del Cliente:</p>'+
+      '<div style="text-align:center;margin-top:30px"><div style="display:inline-grid;grid-template-columns:repeat(4,18px);grid-template-rows:repeat(4,18px);gap:3px;margin-bottom:6px">'+gridLogo()+'</div><div style="font-size:22px;font-weight:900;color:#1A1A1A;line-height:1">HT PREMOLDEADOS</div><div style="font-size:9px;color:#993C1D;letter-spacing:3px">CERCOS PREMOLDEADOS</div></div>'+
+      '<div style="margin-top:34px;border-top:1.5px solid #1A1A1A;width:260px;padding-top:5px;font-size:13px;color:#555;font-weight:600">Firma del Cliente</div>'+
+    '</div>'+
+  '</div>';
+}
+function _contratoCanvas(cb){
+  var doc=document.getElementById('contrato-doc');
+  if(!doc){alert('Completá el contrato primero');return;}
+  var prev=document.getElementById('contrato-preview');var st=prev?prev.style.transform:'';if(prev)prev.style.transform='none';
+  html2canvas(doc,{scale:2,backgroundColor:'#fff',width:794,height:doc.scrollHeight,useCORS:true}).then(function(canvas){ if(prev)prev.style.transform=st; cb(canvas); });
+}
+function descargarContratoPNG(){
+  _contratoCanvas(function(canvas){
+    var link=document.createElement('a');
+    var cli=(document.getElementById('con-cliente').value||'cliente').replace(/[^a-z0-9]/gi,'_');
+    link.download='Contrato_'+cli+'.png';link.href=canvas.toDataURL('image/png');link.click();
+  });
+}
+function descargarContratoPDF(){
+  _contratoCanvas(function(canvas){
+    var jsPDF=window.jspdf.jsPDF;var pdf=new jsPDF('p','mm','a4');var pw=210,ph=297;
+    var imgH=canvas.height*pw/canvas.width;
+    if(imgH<=ph){ pdf.addImage(canvas.toDataURL('image/png'),'PNG',0,0,pw,imgH); }
+    else{
+      var pxPerPage=canvas.width*ph/pw,y=0,page=0;
+      while(y<canvas.height){
+        var sliceH=Math.min(pxPerPage,canvas.height-y);
+        var c2=document.createElement('canvas');c2.width=canvas.width;c2.height=sliceH;
+        var ctx=c2.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c2.width,c2.height);
+        ctx.drawImage(canvas,0,y,canvas.width,sliceH,0,0,canvas.width,sliceH);
+        if(page>0)pdf.addPage();
+        pdf.addImage(c2.toDataURL('image/png'),'PNG',0,0,pw,sliceH*pw/canvas.width);
+        y+=sliceH;page++;
+      }
+    }
+    var cli=(document.getElementById('con-cliente').value||'cliente').replace(/[^a-z0-9]/gi,'_');
+    pdf.save('Contrato_'+cli+'.pdf');
   });
 }
 
@@ -5855,6 +5945,37 @@ restaurarSesion();
         </div>
         <div id="gar-preview-scroll" style="overflow:auto;padding:14px;display:flex;justify-content:center">
           <div id="garantia-preview" style="transform-origin:top center"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PANEL CONTRATO -->
+<div class="inner" id="inner-contrato">
+  <div class="topbar">
+    <button class="back-btn" onclick="goHome()">&#8592; Inicio</button>
+    <span class="tb-title">Contrato</span>
+  </div>
+  <div class="content">
+    <div class="two-col" style="align-items:start;gap:18px">
+      <div class="card" style="overflow-y:auto;max-height:85vh">
+        <div class="card-title">Datos del contrato</div>
+        <div class="form-group" style="margin-bottom:10px"><label class="form-label">Cliente (nombre completo)</label><input type="text" id="con-cliente" placeholder="Ej: Lorena Mariela Fagali" oninput="renderContrato()" /></div>
+        <div class="form-group" style="margin-bottom:10px"><label class="form-label">DNI</label><input type="text" id="con-dni" placeholder="Ej: 24708569" oninput="renderContrato()" /></div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Seña ($)</label><input type="text" id="con-sena" value="30.000" oninput="renderContrato()" /></div>
+          <div class="form-group"><label class="form-label">Fecha</label><input type="date" id="con-fecha" oninput="renderContrato()" /></div>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:14px">
+          <button class="btn-primary" style="flex:1" onclick="descargarContratoPNG()">Descargar imagen</button>
+          <button class="btn-primary" style="flex:1;background:#993C1D" onclick="descargarContratoPDF()">Descargar PDF</button>
+        </div>
+      </div>
+      <div class="card" style="padding:0;overflow:hidden;background:#F0F0F0;position:sticky;top:16px">
+        <div style="padding:12px 16px;background:#fff;border-bottom:1px solid #E8E8E8"><div class="card-title" style="margin:0">Vista previa</div></div>
+        <div id="con-preview-scroll" style="overflow:auto;padding:14px;display:flex;justify-content:center">
+          <div id="contrato-preview" style="transform-origin:top center"></div>
         </div>
       </div>
     </div>
