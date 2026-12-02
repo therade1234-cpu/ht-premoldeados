@@ -554,6 +554,13 @@ html[data-theme="dark"] .stk-pill.out{background:#3a1a18}
       <div class="home-btn-title">RECIBOS DE PAGO</div>
       <div class="home-btn-desc">Generar recibo para el cliente</div>
     </button>
+    <button class="home-btn rol-vendedor rol-admin" onclick="openPanel('garantia')">
+      <div class="home-btn-icon-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#D85A30" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="22" height="22"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+      </div>
+      <div class="home-btn-title">GARANTÍA</div>
+      <div class="home-btn-desc">Certificado de garantía para el cliente</div>
+    </button>
     <button class="home-btn rol-admin" onclick="openPanel('admin')">
       <div class="home-btn-icon-wrap">
         <svg viewBox="0 0 24 24" fill="none" stroke="#D85A30" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="22" height="22"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
@@ -1739,6 +1746,7 @@ function openPanel(id){
   else if(id==='precios')renderPrecios();
   else if(id==='precios-portones')renderPortones();
   else if(id==='presupuestos')renderPresupuesto();
+  else if(id==='garantia')renderGarantia();
   else if(id==='presentismo')renderPresentismo();
   else if(id==='nominas'){
     if(typeof pOperarios!=='undefined'){
@@ -3289,6 +3297,78 @@ function descargarReciboPDF(){
     pdf.addImage(imgData,'PNG',0,0,w,h);
     var cliente=(document.getElementById('rc-cliente').value||'cliente').replace(/[^a-z0-9]/gi,'_');
     pdf.save('Recibo_'+cliente+'.pdf');
+  });
+}
+
+// ---- CERTIFICADO DE GARANTÍA ----
+function renderGarantia(){
+  var el=document.getElementById('garantia-preview');
+  if(!el)return;
+  var g=function(id){var e=document.getElementById(id);return e?e.value:'';};
+  var cliente=g('gar-cliente')||'__________________________';
+  var domicilio=g('gar-domicilio')||'__________________________';
+  var metros=g('gar-metros')||'____';
+  var altura=g('gar-altura')||'2,00 m';
+  var anios=g('gar-anios')||'20';
+  var fRaw=g('gar-fecha');
+  var fecha=fRaw?fRaw.split('-').reverse().join('/'):'__/__/____';
+  var p='font-size:14px;color:#1A1A1A;line-height:1.6;text-align:justify;margin:0 0 11px';
+  el.innerHTML=''+
+  '<div id="garantia-doc" style="width:794px;background:#fff;font-family:Inter,Arial,sans-serif;box-shadow:0 2px 12px rgba(0,0,0,.08);padding-bottom:30px">'+
+    // HEADER
+    '<div style="display:flex;align-items:stretch;justify-content:space-between">'+
+      '<div style="flex:1;background:#E8742A;display:flex;align-items:center;padding:16px 30px">'+
+        '<span style="font-size:34px;font-weight:900;color:#fff;letter-spacing:.5px">CERTIFICADO DE GARANTÍA</span>'+
+      '</div>'+
+      '<div style="display:flex;align-items:center;gap:10px;padding:14px 26px 14px 20px">'+
+        '<div style="text-align:right;color:#1A1A1A;line-height:.98"><div style="font-size:22px;font-weight:900">HT</div><div style="font-size:15px;font-weight:900">PREMOLDEADOS</div><div style="font-size:7px;color:#993C1D;letter-spacing:2px;margin-top:2px">CERCOS PREMOLDEADOS</div></div>'+
+        '<div style="display:inline-grid;grid-template-columns:repeat(4,10px);grid-template-rows:repeat(4,10px);gap:2px">'+gridLogo()+'</div>'+
+      '</div>'+
+    '</div>'+
+    // SUBTITULO
+    '<div style="margin:22px 40px 0;background:#3A3B3D;color:#fff;font-size:18px;font-weight:800;padding:11px 22px;border-radius:4px">Carta de garantía en cercos premoldeados de hormigón vibrado:</div>'+
+    // CUERPO
+    '<div style="margin:22px 44px 0">'+
+      '<p style="'+p+'">Por medio de la presente, la empresa <b>HT PREMOLDEADOS</b> emite esta carta de garantía con una vigencia de <b>'+anios+' AÑOS</b> de garantía de colocación a partir de su fecha de '+fecha+' de emisión, a favor de <b>'+cliente+'</b>, con el domicilio <b>'+domicilio+'</b>. Debido a la adquisición de <b>'+metros+' MTS LINEALES POR '+altura+' DE ALTURA</b> de cerco premoldeados de hormigón vibrado.</p>'+
+      '<p style="'+p+'">Es responsabilidad del comprador reportar cualquier falla que se presente con el producto indicado.</p>'+
+      '<p style="'+p+'">El objetivo de esta garantía es: cubrir daños por materiales defectuosos, errores de fabricación, tanto de las placas como de sus componentes, lo que será reparado sin costo. Condiciones de la garantía:</p>'+
+      '<ul style="margin:0 0 11px;padding-left:22px;font-size:14px;color:#1A1A1A;line-height:1.6;text-align:justify">'+
+        '<li style="margin-bottom:8px">Esta garantía no cubre defectos o daños causados por accidentes, actos violentos, alteraciones, reinstalaciones, factores climáticos, condiciones naturales del suelo donde fue colocado, o falta de mantenimiento adecuado.</li>'+
+        '<li>Si el cerco ha sido pintado por HT PREMOLDEADOS, esta pintura tiene una aplicación única incluida en la compra. El mantenimiento y repintado del cerco es responsabilidad del comprador. En caso de que el comprador desee que HT PREMOLDEADOS realice un repintado posterior, deberá abonar el costo correspondiente por la mano de obra y pintura.</li>'+
+      '</ul>'+
+      '<p style="'+p+'">Para acceder al servicio de garantía, usted deberá ser el comprador ORIGINAL y presentar su reclamo a la empresa. La garantía se hará efectiva en el producto original que presente la falla o el defecto y en ningún caso se fabricará o reemplazará por otro producto nuevo. Una vez expuestos estos requisitos para la garantía de este producto, el comprador manifiesta su conformidad, entendiendo todo lo estipulado, para así declarar válida la presente garantía.</p>'+
+      '<p style="'+p+';margin-top:20px">Una vez expuestos estos requisitos y condiciones, el comprador manifiesta su conformidad, entendiendo y aceptando todo lo estipulado, para así declarar válida la presente garantía.</p>'+
+      '<div style="font-size:15px;font-weight:800;color:#1A1A1A;margin:18px 0 4px">Fecha de emisión: '+fecha+'</div>'+
+      '<div style="font-size:14px;color:#1A1A1A;font-weight:600">CONSERVE ESTE DOCUMENTO, DE LO CONTRARIO LA GARANTIA NO TENDRA VALIDEZ</div>'+
+      '<p style="font-size:13px;color:#555;line-height:1.55;text-align:center;margin:16px 10px 0">La presente garantía tendrá validez y se hará efectiva únicamente cuando el cliente haya abonado la totalidad del monto detallado en el repaso de obra realizado previo a la instalación del cerco. En caso de existir saldos pendientes, la garantía quedará automáticamente suspendida hasta su cancelación total.</p>'+
+      '<div style="display:flex;justify-content:space-between;gap:30px;margin-top:40px;font-size:14px;color:#1A1A1A">'+
+        '<div style="flex:1">Aclaración: _________________________</div>'+
+        '<div style="flex:1;text-align:right">Firma: _________________________</div>'+
+      '</div>'+
+    '</div>'+
+  '</div>';
+}
+function descargarGarantiaPNG(){
+  var doc=document.getElementById('garantia-doc');
+  if(!doc){alert('Completá la garantía primero');return;}
+  var prev=document.getElementById('garantia-preview');var st=prev?prev.style.transform:'';if(prev)prev.style.transform='none';
+  html2canvas(doc,{scale:2,backgroundColor:'#fff',width:794,height:doc.scrollHeight,useCORS:true}).then(function(canvas){
+    if(prev)prev.style.transform=st;
+    var link=document.createElement('a');
+    var cli=(document.getElementById('gar-cliente').value||'cliente').replace(/[^a-z0-9]/gi,'_');
+    link.download='Garantia_'+cli+'.png';link.href=canvas.toDataURL('image/png');link.click();
+  });
+}
+function descargarGarantiaPDF(){
+  var doc=document.getElementById('garantia-doc');
+  if(!doc){alert('Completá la garantía primero');return;}
+  var prev=document.getElementById('garantia-preview');var st=prev?prev.style.transform:'';if(prev)prev.style.transform='none';
+  html2canvas(doc,{scale:2,backgroundColor:'#fff',width:794,height:doc.scrollHeight,useCORS:true}).then(function(canvas){
+    if(prev)prev.style.transform=st;
+    var jsPDF=window.jspdf.jsPDF;var pdf=new jsPDF('p','mm','a4');
+    var w=210,h=canvas.height*w/canvas.width;pdf.addImage(canvas.toDataURL('image/png'),'PNG',0,0,w,h);
+    var cli=(document.getElementById('gar-cliente').value||'cliente').replace(/[^a-z0-9]/gi,'_');
+    pdf.save('Garantia_'+cli+'.pdf');
   });
 }
 
@@ -5738,6 +5818,48 @@ restaurarSesion();
   </div>
 </div>
 
+
+<!-- PANEL GARANTÍA -->
+<div class="inner" id="inner-garantia">
+  <div class="topbar">
+    <button class="back-btn" onclick="goHome()">&#8592; Inicio</button>
+    <span class="tb-title">Certificado de garantía</span>
+  </div>
+  <div class="content">
+    <div class="two-col" style="align-items:start;gap:18px">
+      <!-- FORMULARIO -->
+      <div class="card" style="overflow-y:auto;max-height:85vh">
+        <div class="card-title">Datos de la garantía</div>
+        <div class="form-group" style="margin-bottom:10px"><label class="form-label">Cliente (a favor de)</label><input type="text" id="gar-cliente" placeholder="Nombre y apellido" oninput="renderGarantia()" /></div>
+        <div class="form-group" style="margin-bottom:10px"><label class="form-label">Domicilio</label><input type="text" id="gar-domicilio" placeholder="Dirección de la obra" oninput="renderGarantia()" /></div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Metros lineales</label><input type="text" id="gar-metros" placeholder="Ej: 20" oninput="renderGarantia()" /></div>
+          <div class="form-group"><label class="form-label">Altura</label>
+            <select id="gar-altura" onchange="renderGarantia()">
+              <option>1,60 m</option><option selected>2,00 m</option><option>2,40 m</option><option>2,80 m</option>
+            </select></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Años de garantía</label><input type="text" id="gar-anios" value="20" oninput="renderGarantia()" /></div>
+          <div class="form-group"><label class="form-label">Fecha de emisión</label><input type="date" id="gar-fecha" oninput="renderGarantia()" /></div>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:14px">
+          <button class="btn-primary" style="flex:1" onclick="descargarGarantiaPNG()">Descargar imagen</button>
+          <button class="btn-primary" style="flex:1;background:#993C1D" onclick="descargarGarantiaPDF()">Descargar PDF</button>
+        </div>
+      </div>
+      <!-- VISTA PREVIA -->
+      <div class="card" style="padding:0;overflow:hidden;background:#F0F0F0;position:sticky;top:16px">
+        <div style="padding:12px 16px;background:#fff;border-bottom:1px solid #E8E8E8">
+          <div class="card-title" style="margin:0">Vista previa</div>
+        </div>
+        <div id="gar-preview-scroll" style="overflow:auto;padding:14px;display:flex;justify-content:center">
+          <div id="garantia-preview" style="transform-origin:top center"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 
 <!-- PANEL VISITAS -->
 <div class="inner" id="inner-visitas">
