@@ -666,6 +666,33 @@ html[data-theme="dark"] .stk-pill.out{background:#3a1a18}
       <div class="home-btn-title">CALCULAR FLETE</div>
       <div class="home-btn-desc">Precio de flete por localidad y m²</div>
     </button>
+    <button class="home-btn rol-admin" onclick="openPanel('asistente')">
+      <div class="home-btn-icon-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#D85A30" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="22" height="22"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 10h.01M12 10h.01M16 10h.01"/></svg>
+      </div>
+      <div class="home-btn-title">ASISTENTE</div>
+      <div class="home-btn-desc">Preguntá por obras, metros y ventas</div>
+    </button>
+  </div>
+</div>
+
+<!-- ASISTENTE -->
+<div class="inner" id="inner-asistente">
+  <div class="topbar">
+    <button class="back-btn" onclick="goHome()">&#8592; Inicio</button>
+    <span class="tb-title">Asistente</span>
+  </div>
+  <div style="max-width:720px;margin:0 auto;padding:12px 14px 0;width:100%;box-sizing:border-box">
+    <div id="asis-msgs" style="display:flex;flex-direction:column;gap:12px;min-height:38vh;padding-bottom:14px"></div>
+    <div id="asis-chips" style="display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px"></div>
+  </div>
+  <div style="position:sticky;bottom:0;background:#fff;border-top:1px solid #EBEBEB;padding:10px 14px">
+    <div style="max-width:720px;margin:0 auto;display:flex;gap:8px">
+      <input id="asis-input" type="text" placeholder="Escribí tu pregunta..." autocomplete="off"
+        onkeydown="if(event.key==='Enter')asisPreg()"
+        style="flex:1;padding:12px 14px;border:1.5px solid #CCC;border-radius:12px;font-size:15px;font-family:inherit;outline:none" />
+      <button onclick="asisPreg()" style="background:#D85A30;color:#fff;border:none;border-radius:12px;padding:0 20px;font-size:15px;font-weight:700;cursor:pointer">Enviar</button>
+    </div>
   </div>
 </div>
 
@@ -1755,6 +1782,7 @@ function openPanel(id){
   else if(id==='presupuestos')renderPresupuesto();
   else if(id==='garantia')renderGarantia();
   else if(id==='contrato')renderContrato();
+  else if(id==='asistente')renderAsistente();
   else if(id==='presentismo')renderPresentismo();
   else if(id==='nominas'){
     if(typeof pOperarios!=='undefined'){
@@ -1782,6 +1810,136 @@ function openPanel(id){
     },50);
   }
 }
+// ================= ASISTENTE (chat interno) =================
+const _ASIS_MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+function _asisNorm(s){return (s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');}
+function _asisYmd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function _asisFechaVenta(v){return parseFecha(v.fechaVenta||v.fecha);}
+function _asisTotal(v){return (+v.totalObra||((+v.metros||0)*(+v.precio||0))||0);}
+function _asisPeriodo(t){
+  var hoy=new Date(),y=hoy.getFullYear(),m=hoy.getMonth();
+  if(/\bano\b|\banual\b|este ano|del ano|en el ano/.test(t))return {y:y,m:null,label:'el año '+y};
+  if(/mes pasado|ultimo mes|mes anterior/.test(t)){var d=new Date(y,m-1,1);return {y:d.getFullYear(),m:d.getMonth(),label:_ASIS_MESES[d.getMonth()]};}
+  for(var i=0;i<12;i++){if(t.indexOf(_ASIS_MESES[i])>=0)return {y:y,m:i,label:_ASIS_MESES[i]};}
+  return {y:y,m:m,label:_ASIS_MESES[m]};
+}
+function _asisVentas(p){return (state.ventas||[]).filter(function(v){var d=_asisFechaVenta(v);if(!d||isNaN(d))return false;if(d.getFullYear()!==p.y)return false;return p.m===null||d.getMonth()===p.m;});}
+function _asisMovs(p){return (state.movimientos||[]).filter(function(mv){var d=parseFecha(mv.fecha);if(!d||isNaN(d))return false;if(d.getFullYear()!==p.y)return false;return p.m===null||d.getMonth()===p.m;});}
+function _asisObrasDia(fechaStr,etiqueta){
+  var vs=(state.ventas||[]).filter(function(v){return (v.fecha||'')===fechaStr;});
+  if(!vs.length)return 'No hay obras agendadas para '+etiqueta+'. 📭';
+  var out='<b>Obras de '+etiqueta+'</b> ('+vs.length+'):<br>';
+  vs.forEach(function(v,i){
+    out+='<br><b>'+(i+1)+')</b> '+(v.cliente||'Sin nombre')+' — '+(v.localidad||'s/localidad')+
+      ' · '+(v.metros||'?')+'m'+(v.altura?' a '+v.altura:'')+(v.diseno?' · '+v.diseno:'')+
+      (v.vendedor?' · '+v.vendedor:'');
+  });
+  return out;
+}
+function asisResponder(texto){
+  var t=_asisNorm(texto).trim();
+  var hoy=new Date();
+  if(!t||/^(hola|buenas|buen dia|buenos dias|buen día|hey|holis|que tal|menu|ayuda|opciones)\b/.test(t)){
+    return 'Preguntame cosas como:<br>• <b>obras de mañana</b><br>• <b>metros vendidos este mes</b><br>• <b>cuánto se facturó este mes</b><br>• <b>diseño más vendido</b><br>• <b>localidad más vendida</b><br>• <b>gasto en publicidad</b><br>• <b>ranking de vendedores</b><br>• <b>obras pendientes</b>';
+  }
+  // OBRAS DE MAÑANA / HOY
+  if(/obra/.test(t)&&/manana/.test(t)){var man=new Date(hoy);man.setDate(man.getDate()+1);return _asisObrasDia(_asisYmd(man),'mañana '+man.getDate()+'/'+(man.getMonth()+1));}
+  if(/obra/.test(t)&&/\bhoy\b/.test(t)){return _asisObrasDia(_asisYmd(hoy),'hoy '+hoy.getDate()+'/'+(hoy.getMonth()+1));}
+  // OBRAS PENDIENTES / PRÓXIMAS / QUEDAN
+  if(/obra/.test(t)&&/(pendiente|quedan|proxima|agendad|por hacer|falta|disponible|que viene)/.test(t)){
+    var h0=new Date(hoy.getFullYear(),hoy.getMonth(),hoy.getDate());
+    var prox=(state.ventas||[]).filter(function(v){var d=parseFecha(v.fecha);return d&&!isNaN(d)&&d>=h0;}).sort(function(a,b){return parseFecha(a.fecha)-parseFecha(b.fecha);});
+    if(!prox.length)return 'No hay obras agendadas de acá en adelante. 📭';
+    var mts=prox.reduce(function(s,v){return s+(+v.metros||0);},0);
+    var out='Hay <b>'+prox.length+' obras</b> agendadas de hoy en adelante ('+mts.toFixed(1)+' m en total):<br>';
+    prox.slice(0,12).forEach(function(v,i){var d=parseFecha(v.fecha);out+='<br><b>'+d.getDate()+'/'+(d.getMonth()+1)+'</b> — '+(v.cliente||'s/n')+' · '+(v.localidad||'s/loc')+' · '+(v.metros||'?')+'m';});
+    if(prox.length>12)out+='<br>… y '+(prox.length-12)+' más.';
+    return out;
+  }
+  // METROS DEL PERÍODO
+  if(/\bmetro|\bmts\b|cuantos m\b/.test(t)){
+    var p=_asisPeriodo(t),vs=_asisVentas(p);
+    var mt=vs.reduce(function(s,v){return s+(+v.metros||0);},0);
+    return 'En <b>'+p.label+'</b> se vendieron <b>'+mt.toFixed(1)+' m</b> en '+vs.length+' obras.';
+  }
+  // DISEÑO MÁS VENDIDO
+  if(/diseno|modelo/.test(t)){
+    var p2=_asisPeriodo(t),vs2=_asisVentas(p2),por={};
+    vs2.forEach(function(v){var k=v.diseno||'Sin diseño';por[k]=por[k]||{m:0,n:0};por[k].m+=(+v.metros||0);por[k].n++;});
+    var arr=Object.keys(por).map(function(k){return [k,por[k]];}).sort(function(a,b){return b[1].m-a[1].m;});
+    if(!arr.length)return 'No hay ventas en '+p2.label+'.';
+    var out2='<b>Diseños más vendidos en '+p2.label+':</b><br>';
+    arr.slice(0,6).forEach(function(e,i){out2+='<br><b>'+(i+1)+')</b> '+e[0]+' — '+e[1].m.toFixed(1)+' m ('+e[1].n+' obras)';});
+    return out2;
+  }
+  // LOCALIDAD MÁS VENDIDA
+  if(/localidad|zona|pueblo|ciudad|barrio|donde se vend/.test(t)){
+    var p3=_asisPeriodo(t),vs3=_asisVentas(p3),porL={};
+    vs3.forEach(function(v){var k=v.localidad||'Sin localidad';porL[k]=porL[k]||{m:0,n:0};porL[k].m+=(+v.metros||0);porL[k].n++;});
+    var arrL=Object.keys(porL).map(function(k){return [k,porL[k]];}).sort(function(a,b){return b[1].m-a[1].m;});
+    if(!arrL.length)return 'No hay ventas en '+p3.label+'.';
+    var out3='<b>Localidades más vendidas en '+p3.label+':</b><br>';
+    arrL.slice(0,6).forEach(function(e,i){out3+='<br><b>'+(i+1)+')</b> '+e[0]+' — '+e[1].m.toFixed(1)+' m ('+e[1].n+' obras)';});
+    return out3;
+  }
+  // PUBLICIDAD / GASTO
+  if(/publicidad|marketing|aviso|anuncio|propaganda/.test(t)){
+    var p4=_asisPeriodo(t),mv=_asisMovs(p4).filter(function(m){return m.cat==='publicidad';});
+    var tot=mv.reduce(function(s,m){return s+Math.abs(+m.monto||0);},0);
+    return 'En <b>'+p4.label+'</b> se gastó <b>'+fmt(tot)+'</b> en publicidad ('+mv.length+' gastos).';
+  }
+  // RANKING VENDEDORES
+  if(/vendedor|ranking|mejor vende|quien vendio/.test(t)){
+    var p5=_asisPeriodo(t),vs5=_asisVentas(p5),porV={};
+    vs5.forEach(function(v){var n=v.vendedor||'Sin asignar';porV[n]=porV[n]||{t:0,m:0};porV[n].t+=_asisTotal(v);porV[n].m+=(+v.metros||0);});
+    var arrV=Object.keys(porV).map(function(k){return [k,porV[k]];}).sort(function(a,b){return b[1].t-a[1].t;});
+    if(!arrV.length)return 'No hay ventas en '+p5.label+'.';
+    var out5='<b>Ranking de '+p5.label+':</b><br>';
+    arrV.slice(0,8).forEach(function(e,i){out5+='<br><b>'+(i+1)+')</b> '+e[0]+' — '+fmt(e[1].t)+' ('+e[1].m.toFixed(1)+' m)';});
+    return out5;
+  }
+  // FACTURADO / VENDIDO
+  if(/factur|vend|plata|peso|total|ingreso|cuanto se|cuanto facturamos|cuanto vendimos/.test(t)){
+    var p6=_asisPeriodo(t),vs6=_asisVentas(p6);
+    var tot6=vs6.reduce(function(s,v){return s+_asisTotal(v);},0);
+    var mt6=vs6.reduce(function(s,v){return s+(+v.metros||0);},0);
+    return 'En <b>'+p6.label+'</b> se facturó <b>'+fmt(tot6)+'</b> en '+vs6.length+' obras ('+mt6.toFixed(1)+' m).';
+  }
+  // GASTOS TOTALES
+  if(/gast/.test(t)){
+    var p7=_asisPeriodo(t),mv7=_asisMovs(p7).filter(function(m){return m.tipo==='gasto';});
+    var tot7=mv7.reduce(function(s,m){return s+Math.abs(+m.monto||0);},0);
+    return 'En <b>'+p7.label+'</b> los gastos fueron <b>'+fmt(tot7)+'</b> ('+mv7.length+' movimientos).';
+  }
+  return 'No te entendí 🤔. Probá con:<br>• obras de mañana<br>• metros vendidos este mes<br>• cuánto se facturó este mes<br>• diseño más vendido<br>• localidad más vendida<br>• gasto en publicidad<br>• ranking de vendedores';
+}
+function asisAdd(html,who){
+  var c=document.getElementById('asis-msgs');if(!c)return;
+  var mine=who==='user';
+  var d=document.createElement('div');
+  d.style.cssText='max-width:85%;padding:11px 14px;border-radius:14px;font-size:14px;line-height:1.55;'+(mine?'align-self:flex-end;background:#D85A30;color:#fff;border-bottom-right-radius:4px':'align-self:flex-start;background:#F2F2F2;color:#1A1A1A;border-bottom-left-radius:4px');
+  d.innerHTML=html;
+  c.appendChild(d);
+  setTimeout(function(){d.scrollIntoView({behavior:'smooth',block:'end'});},30);
+}
+function renderAsistente(){
+  var c=document.getElementById('asis-msgs');if(c)c.innerHTML='';
+  asisAdd('¡Hola! Soy tu asistente de HT Premoldeados 👋<br>Preguntame lo que quieras sobre obras y ventas.','bot');
+  var chips=['Obras de mañana','Metros vendidos este mes','Cuánto se facturó este mes','Diseño más vendido','Localidad más vendida','Gasto en publicidad','Ranking de vendedores','Obras pendientes'];
+  var ch=document.getElementById('asis-chips');
+  if(ch)ch.innerHTML=chips.map(function(x){return '<button onclick="asisPreg(this.textContent)" style="background:#FDF3EF;color:#993C1D;border:1px solid #F0D0C0;border-radius:20px;padding:7px 13px;font-size:12.5px;font-weight:600;cursor:pointer">'+x+'</button>';}).join('');
+  var inp=document.getElementById('asis-input');if(inp)setTimeout(function(){inp.focus();},60);
+}
+function asisPreg(txt){
+  var inp=document.getElementById('asis-input');
+  var q=(txt!==undefined?txt:(inp?inp.value:'')||'').trim();
+  if(!q)return;
+  if(inp)inp.value='';
+  asisAdd(q,'user');
+  var resp;try{resp=asisResponder(q);}catch(e){resp='Uy, hubo un error procesando la pregunta.';}
+  setTimeout(function(){asisAdd(resp,'bot');},180);
+}
+// ============================================================
 let rolActual='admin';
 function loginComo(rol){
   document.getElementById('modal-admin-pass').style.display='flex';
