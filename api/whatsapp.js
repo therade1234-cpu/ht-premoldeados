@@ -10,6 +10,22 @@
 
 const DATA_URL = 'https://ht-premoldeados.vercel.app/api/data';
 const GRAPH = 'https://graph.facebook.com/v21.0';
+
+// Dueños autorizados: se cargan desde la variable de entorno WSP_DUENOS (privada en Vercel)
+// para NO exponer números/nombres en el repo público.
+// Formato: "1100000001:NombreA,1100000002:NombreB"
+// Clave = últimos 10 dígitos del número (área + número, sin país ni el 9).
+function cargarDuenos() {
+  const map = {};
+  (process.env.WSP_DUENOS || '').split(',').forEach(function (par) {
+    const i = par.indexOf(':'); if (i < 0) return;
+    const num = par.slice(0, i).replace(/\D/g, '').slice(-10);
+    const nom = par.slice(i + 1).trim();
+    if (num && nom) map[num] = nom;
+  });
+  return map;
+}
+function duenoDe(numero) { const k = String(numero || '').replace(/\D/g, '').slice(-10); return cargarDuenos()[k] || null; }
 const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 
 function parseFecha(f) { if (!f) return null; const p = String(f).split('-'); if (p.length < 3) return null; return new Date(+p[0], +p[1] - 1, +p[2]); }
@@ -24,8 +40,16 @@ async function getData() {
 }
 
 // Arma la respuesta en texto según lo que pregunta el usuario.
-async function responder(texto) {
+async function responder(texto, nombre) {
   const t = (texto || '').toLowerCase().trim();
+  const hola = nombre ? ('Hola ' + nombre + '! ') : '';
+
+  // Saludo / presentación
+  if (/^(hola|buenas|buen dia|buen día|buenos dias|buenos días|hey|holis|que tal|qué tal)\b/.test(t) || t === '') {
+    return hola + 'Soy el asistente de HT Premoldeados. Preguntame:\n' +
+      '• *metros del mes*\n• *cuánto se facturó este mes*\n• *obras de mañana*\n• *obras de hoy*\n• *ranking de vendedores*';
+  }
+
   const d = await getData();
   const ventas = Array.isArray(d.ventas) ? ventas_validas(d.ventas) : [];
   const hoy = new Date();
@@ -71,7 +95,7 @@ async function responder(texto) {
   }
 
   // --- AYUDA ---
-  return 'Hola! Soy el asistente de HT Premoldeados. Preguntame:\n' +
+  return hola + 'No te entendí 🤔. Podés preguntarme:\n' +
     '• *metros del mes*\n' +
     '• *cuánto se facturó este mes*\n' +
     '• *obras de mañana*\n' +
@@ -125,12 +149,12 @@ module.exports = async function handler(req, res) {
       const from = msg.from;
       const texto = msg.text.body;
 
-      const allowed = (process.env.WSP_ALLOWED || '').split(',').map(s => s.replace(/\D/g, '')).filter(Boolean);
-      if (allowed.length && !allowed.includes(from.replace(/\D/g, ''))) {
-        await enviar(from, 'Este asistente es de uso interno de HT Premoldeados. Tu número no está autorizado.');
+      const nombre = duenoDe(from);
+      if (!nombre) {
+        await enviar(from, 'Este asistente es de uso interno de HT Premoldeados y tu número no está autorizado.');
         return;
       }
-      const texto_resp = await responder(texto);
+      const texto_resp = await responder(texto, nombre);
       await enviar(from, texto_resp);
     } catch (e) {
       console.error('Error webhook WhatsApp:', e.message);
