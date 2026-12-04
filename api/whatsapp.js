@@ -1,0 +1,142 @@
+// ---- BOT DE WHATSAPP (HT Premoldeados) ----
+// Webhook de WhatsApp Cloud API (Meta). Responde preguntas sobre ventas/obras
+// leyendo los datos de la app (/api/data). Uso interno (dueños).
+//
+// Variables de entorno a configurar en Vercel:
+//   WHATSAPP_TOKEN         -> token permanente de la app de Meta
+//   WHATSAPP_PHONE_ID      -> Phone Number ID del número del bot
+//   WHATSAPP_VERIFY_TOKEN  -> palabra secreta para verificar el webhook (ej: ht-verify-2026)
+//   WSP_ALLOWED            -> números autorizados, separados por coma (ej: 549113..., 549114...)
+
+const DATA_URL = 'https://ht-premoldeados.vercel.app/api/data';
+const GRAPH = 'https://graph.facebook.com/v21.0';
+const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+
+function parseFecha(f) { if (!f) return null; const p = String(f).split('-'); if (p.length < 3) return null; return new Date(+p[0], +p[1] - 1, +p[2]); }
+function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function fmt(n) { return '$' + Math.round(n || 0).toLocaleString('es-AR'); }
+function fechaCorta(f) { const d = parseFecha(f); return d ? (d.getDate() + '/' + (d.getMonth() + 1)) : f; }
+
+async function getData() {
+  const r = await fetch(DATA_URL, { cache: 'no-store' });
+  if (!r.ok) throw new Error('No se pudo leer /api/data');
+  return r.json();
+}
+
+// Arma la respuesta en texto según lo que pregunta el usuario.
+async function responder(texto) {
+  const t = (texto || '').toLowerCase().trim();
+  const d = await getData();
+  const ventas = Array.isArray(d.ventas) ? ventas_validas(d.ventas) : [];
+  const hoy = new Date();
+  const mesActual = hoy.getMonth(), anioActual = hoy.getFullYear();
+
+  const esMes = (v) => { const f = parseFecha(v.fechaVenta || v.fecha); return f && f.getMonth() === mesActual && f.getFullYear() === anioActual; };
+  const totalObraDe = (v) => (+v.totalObra || (+v.metros || 0) * (+v.precio || 0) || 0);
+
+  // --- OBRAS DE MAÑANA / HOY / un día ---
+  if (/\bobras?\b/.test(t) && /(mañana|manana)/.test(t)) {
+    const man = new Date(hoy); man.setDate(man.getDate() + 1);
+    return obrasDelDia(ventas, ymd(man), 'mañana ' + man.getDate() + '/' + (man.getMonth() + 1));
+  }
+  if (/\bobras?\b/.test(t) && /\bhoy\b/.test(t)) {
+    return obrasDelDia(ventas, ymd(hoy), 'hoy ' + hoy.getDate() + '/' + (hoy.getMonth() + 1));
+  }
+
+  // --- METROS VENDIDOS DEL MES ---
+  if (/(metros|mts)/.test(t)) {
+    const vs = ventas.filter(esMes);
+    const metros = vs.reduce((s, v) => s + (+v.metros || 0), 0);
+    return 'Metros vendidos en ' + MESES[mesActual] + ': *' + metros.toFixed(1) + ' m* (' + vs.length + ' obras).';
+  }
+
+  // --- FACTURADO / VENDIDO DEL MES ---
+  if (/(factur|vend|total|plata|pesos)/.test(t)) {
+    const vs = ventas.filter(esMes);
+    const total = vs.reduce((s, v) => s + totalObraDe(v), 0);
+    const metros = vs.reduce((s, v) => s + (+v.metros || 0), 0);
+    return 'En ' + MESES[mesActual] + ': *' + fmt(total) + '* en ' + vs.length + ' obras (' + metros.toFixed(1) + ' m).';
+  }
+
+  // --- RANKING DE VENDEDORES ---
+  if (/(ranking|vendedor|mejor)/.test(t)) {
+    const vs = ventas.filter(esMes);
+    const porVend = {};
+    vs.forEach(v => { const n = v.vendedor || 'Sin asignar'; porVend[n] = porVend[n] || { total: 0, metros: 0 }; porVend[n].total += totalObraDe(v); porVend[n].metros += (+v.metros || 0); });
+    const arr = Object.entries(porVend).sort((a, b) => b[1].total - a[1].total).slice(0, 8);
+    if (!arr.length) return 'Todavía no hay ventas este mes.';
+    let out = '*Ranking ' + MESES[mesActual] + ':*\n';
+    arr.forEach((e, i) => { out += (i + 1) + ') ' + e[0] + ' — ' + fmt(e[1].total) + ' (' + e[1].metros.toFixed(1) + ' m)\n'; });
+    return out.trim();
+  }
+
+  // --- AYUDA ---
+  return 'Hola! Soy el asistente de HT Premoldeados. Preguntame:\n' +
+    '• *metros del mes*\n' +
+    '• *cuánto se facturó este mes*\n' +
+    '• *obras de mañana*\n' +
+    '• *obras de hoy*\n' +
+    '• *ranking de vendedores*';
+}
+
+function ventas_validas(v) { return v.filter(x => x && typeof x === 'object'); }
+
+function obrasDelDia(ventas, fechaStr, etiqueta) {
+  const vs = ventas.filter(v => (v.fecha || '') === fechaStr);
+  if (!vs.length) return 'No hay obras agendadas para ' + etiqueta + '.';
+  let out = '*Obras de ' + etiqueta + '* (' + vs.length + '):\n';
+  vs.forEach((v, i) => {
+    out += (i + 1) + ') ' + (v.cliente || 'Sin nombre') + ' — ' + (v.localidad || 's/localidad') +
+      ' · ' + (v.metros || '?') + 'm a ' + (v.altura || '') +
+      (v.vendedor ? ' · ' + v.vendedor : '') + '\n';
+  });
+  return out.trim();
+}
+
+async function enviar(to, body) {
+  const TOKEN = process.env.WHATSAPP_TOKEN, PHONE_ID = process.env.WHATSAPP_PHONE_ID;
+  if (!TOKEN || !PHONE_ID) { console.error('Faltan WHATSAPP_TOKEN / WHATSAPP_PHONE_ID'); return; }
+  await fetch(GRAPH + '/' + PHONE_ID + '/messages', {
+    method: 'POST',
+    headers: { 'Authorization': 'Bearer ' + TOKEN, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ messaging_product: 'whatsapp', to, text: { body: body.slice(0, 4000) } })
+  }).catch(e => console.error('Error enviando WhatsApp:', e.message));
+}
+
+module.exports = async function handler(req, res) {
+  // 1) Verificación del webhook (Meta hace un GET)
+  if (req.method === 'GET') {
+    const q = req.query || {};
+    const VERIFY = process.env.WHATSAPP_VERIFY_TOKEN || 'ht-verify';
+    if (q['hub.mode'] === 'subscribe' && q['hub.verify_token'] === VERIFY) {
+      return res.status(200).send(q['hub.challenge']);
+    }
+    return res.status(403).send('forbidden');
+  }
+
+  // 2) Mensaje entrante (POST)
+  if (req.method === 'POST') {
+    res.status(200).json({ ok: true }); // responder rápido a Meta
+    try {
+      const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
+      const value = body?.entry?.[0]?.changes?.[0]?.value;
+      const msg = value?.messages?.[0];
+      if (!msg || msg.type !== 'text') return;
+      const from = msg.from;
+      const texto = msg.text.body;
+
+      const allowed = (process.env.WSP_ALLOWED || '').split(',').map(s => s.replace(/\D/g, '')).filter(Boolean);
+      if (allowed.length && !allowed.includes(from.replace(/\D/g, ''))) {
+        await enviar(from, 'Este asistente es de uso interno de HT Premoldeados. Tu número no está autorizado.');
+        return;
+      }
+      const texto_resp = await responder(texto);
+      await enviar(from, texto_resp);
+    } catch (e) {
+      console.error('Error webhook WhatsApp:', e.message);
+    }
+    return;
+  }
+
+  res.status(405).send('method not allowed');
+};
