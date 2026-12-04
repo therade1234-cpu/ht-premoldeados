@@ -120,11 +120,16 @@ function obrasDelDia(ventas, fechaStr, etiqueta) {
 async function enviar(to, body) {
   const TOKEN = process.env.WHATSAPP_TOKEN, PHONE_ID = process.env.WHATSAPP_PHONE_ID;
   if (!TOKEN || !PHONE_ID) { console.error('Faltan WHATSAPP_TOKEN / WHATSAPP_PHONE_ID'); return; }
-  await fetch(GRAPH + '/' + PHONE_ID + '/messages', {
-    method: 'POST',
-    headers: { 'Authorization': 'Bearer ' + TOKEN, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messaging_product: 'whatsapp', to, text: { body: body.slice(0, 4000) } })
-  }).catch(e => console.error('Error enviando WhatsApp:', e.message));
+  try {
+    const r = await fetch(GRAPH + '/' + PHONE_ID + '/messages', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + TOKEN, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messaging_product: 'whatsapp', to, text: { body: body.slice(0, 4000) } })
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) console.error('WSP send FAIL a ' + to + ' -> ' + r.status + ' ' + JSON.stringify(j));
+    else console.log('WSP send OK a ' + to + ' id=' + (j.messages && j.messages[0] && j.messages[0].id));
+  } catch (e) { console.error('Error enviando WhatsApp (fetch):', e.message); }
 }
 
 module.exports = async function handler(req, res) {
@@ -152,6 +157,7 @@ module.exports = async function handler(req, res) {
         const from = msg.from;
         const texto = msg.text.body;
         const nombre = duenoDe(from);
+        console.log('WSP IN from=' + from + ' nombre=' + nombre + ' texto=' + texto);
         if (!nombre) {
           await enviar(from, 'Este asistente es de uso interno de HT Premoldeados y tu número no está autorizado.');
         } else {
