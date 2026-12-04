@@ -141,27 +141,28 @@ module.exports = async function handler(req, res) {
   }
 
   // 2) Mensaje entrante (POST)
+  // IMPORTANTE: hacemos el trabajo (responder + enviar) ANTES de devolver el 200,
+  // porque Vercel congela la función apenas respondés y cancelaría el envío.
   if (req.method === 'POST') {
-    res.status(200).json({ ok: true }); // responder rápido a Meta
     try {
       const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
       const value = body?.entry?.[0]?.changes?.[0]?.value;
       const msg = value?.messages?.[0];
-      if (!msg || msg.type !== 'text') return;
-      const from = msg.from;
-      const texto = msg.text.body;
-
-      const nombre = duenoDe(from);
-      if (!nombre) {
-        await enviar(from, 'Este asistente es de uso interno de HT Premoldeados y tu número no está autorizado.');
-        return;
+      if (msg && msg.type === 'text') {
+        const from = msg.from;
+        const texto = msg.text.body;
+        const nombre = duenoDe(from);
+        if (!nombre) {
+          await enviar(from, 'Este asistente es de uso interno de HT Premoldeados y tu número no está autorizado.');
+        } else {
+          const texto_resp = await responder(texto, nombre);
+          await enviar(from, texto_resp);
+        }
       }
-      const texto_resp = await responder(texto, nombre);
-      await enviar(from, texto_resp);
     } catch (e) {
       console.error('Error webhook WhatsApp:', e.message);
     }
-    return;
+    return res.status(200).json({ ok: true });
   }
 
   res.status(405).send('method not allowed');
