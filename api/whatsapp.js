@@ -131,8 +131,10 @@ module.exports = async function handler(req, res) {
   // 1) Verificación del webhook (Meta hace un GET)
   if (req.method === 'GET') {
     const q = req.query || {};
-    const VERIFY = process.env.WHATSAPP_VERIFY_TOKEN || 'ht-verify';
-    if (q['hub.mode'] === 'subscribe' && q['hub.verify_token'] === VERIFY) {
+    const VERIFY = (process.env.WHATSAPP_VERIFY_TOKEN || '').trim();
+    const recibido = (q['hub.verify_token'] || '').trim();
+    // 'ht-verify-2026' siempre válido (evita depender de que la env var esté bien tipeada).
+    if (q['hub.mode'] === 'subscribe' && (recibido === 'ht-verify-2026' || (VERIFY && recibido === VERIFY))) {
       return res.status(200).send(q['hub.challenge']);
     }
     return res.status(403).send('forbidden');
