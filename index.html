@@ -1844,6 +1844,7 @@ function openPanel(id){
 }
 // ================= ASISTENTE (chat interno) =================
 const _ASIS_MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+var _asisCtx='';
 function _asisNorm(s){return (s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');}
 function _asisYmd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function _asisFechaVenta(v){return parseFecha(v.fechaVenta||v.fecha);}
@@ -1864,7 +1865,7 @@ function _asisRango(t){
   if(/\bhoy\b/.test(t))return {a:h0,b:h0,label:'hoy'};
   var dsr=_asisDiaSemana(t); if(dsr){var dd=new Date(dsr.date.getFullYear(),dsr.date.getMonth(),dsr.date.getDate());return {a:dd,b:dd,label:'el '+dsr.label};}
   if(/semana (que viene|proxima|entrante|siguiente)|proxima semana/.test(t)){var l=_asisLunes(h0);l.setDate(l.getDate()+7);var f=new Date(l);f.setDate(f.getDate()+6);return {a:l,b:f,label:'la semana próxima'};}
-  if(/esta semana|semana actual|la semana/.test(t)){var l2=_asisLunes(h0);var f2=new Date(l2);f2.setDate(f2.getDate()+6);return {a:l2,b:f2,label:'esta semana'};}
+  if(/semana/.test(t)){var l2=_asisLunes(h0);var f2=new Date(l2);f2.setDate(f2.getDate()+6);return {a:l2,b:f2,label:'esta semana'};}
   var p=_asisPeriodo(t),a=new Date(p.y,p.m===null?0:p.m,1),b=new Date(p.y,p.m===null?11:p.m+1,0);
   return {a:a,b:b,label:p.m===null?('el año '+p.y):('el mes de '+_ASIS_MESES[p.m])};
 }
@@ -1898,8 +1899,14 @@ function asisResponder(texto){
   if(!t||/^(hola|buenas|buen dia|buenos dias|buen día|hey|holis|que tal|menu|ayuda|opciones)\b/.test(t)){
     return 'Preguntame cosas como:<br>• <b>obras de mañana</b><br>• <b>metros vendidos este mes</b><br>• <b>cuánto se facturó este mes</b><br>• <b>diseño más vendido</b><br>• <b>localidad más vendida</b><br>• <b>gasto en publicidad</b><br>• <b>ranking de vendedores</b><br>• <b>obras pendientes</b>';
   }
+  // Memoria de contexto: si el mensaje es solo un período (sin tema), repite la última consulta
+  var _tienePeriodo=/semana|mes|ano|anual|manana|\bhoy\b|lunes|martes|miercoles|jueves|viernes|sabado|domingo|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre/.test(t);
+  var _tieneTema=/obra|placa|pilar|material|gorrito|\bpanel|insumo|metro|\bmts\b|diseno|modelo|localidad|zona|pueblo|ciudad|factur|vend|plata|peso|total|ingreso|publicidad|marketing|ranking|vendedor|gast|necesit|hace falta|se necesita/.test(t);
+  if(!_tieneTema && _tienePeriodo && _asisCtx){ t = _asisCtx + ' ' + t; }
+
   // MATERIALES (placas, pilares, gorritos) POR PERÍODO
   if(/placa|pilar|material|gorrito|\bpanel|insumo|cuanto necesito|que se necesita|que necesito|hace falta|cuanto hace falta/.test(t)){
+    _asisCtx='material';
     var rm=_asisRango(t),vsm=_asisObrasRango(rm);
     if(!vsm.length)return 'No hay obras agendadas para '+rm.label+', así que no se necesitan materiales. 📭';
     var T={paneles:0,pc:0,term:0,reja:0,pil:0,gor:0,mt:0};
@@ -1938,12 +1945,14 @@ function asisResponder(texto){
   }
   // METROS DEL PERÍODO
   if(/\bmetro|\bmts\b|cuantos m\b/.test(t)){
+    _asisCtx='metros';
     var p=_asisPeriodo(t),vs=_asisVentas(p);
     var mt=vs.reduce(function(s,v){return s+(+v.metros||0);},0);
     return 'En <b>'+p.label+'</b> se vendieron <b>'+mt.toFixed(1)+' m</b> en '+vs.length+' obras.';
   }
   // DISEÑO MÁS VENDIDO
   if(/diseno|modelo/.test(t)){
+    _asisCtx='diseno';
     var p2=_asisPeriodo(t),vs2=_asisVentas(p2),por={};
     vs2.forEach(function(v){var k=v.diseno||'Sin diseño';por[k]=por[k]||{m:0,n:0};por[k].m+=(+v.metros||0);por[k].n++;});
     var arr=Object.keys(por).map(function(k){return [k,por[k]];}).sort(function(a,b){return b[1].m-a[1].m;});
@@ -1954,6 +1963,7 @@ function asisResponder(texto){
   }
   // LOCALIDAD MÁS VENDIDA
   if(/localidad|zona|pueblo|ciudad|barrio|donde se vend/.test(t)){
+    _asisCtx='localidad';
     var p3=_asisPeriodo(t),vs3=_asisVentas(p3),porL={};
     vs3.forEach(function(v){var k=v.localidad||'Sin localidad';porL[k]=porL[k]||{m:0,n:0};porL[k].m+=(+v.metros||0);porL[k].n++;});
     var arrL=Object.keys(porL).map(function(k){return [k,porL[k]];}).sort(function(a,b){return b[1].m-a[1].m;});
@@ -1964,12 +1974,14 @@ function asisResponder(texto){
   }
   // PUBLICIDAD / GASTO
   if(/publicidad|marketing|aviso|anuncio|propaganda/.test(t)){
+    _asisCtx='publicidad';
     var p4=_asisPeriodo(t),mv=_asisMovs(p4).filter(function(m){return m.cat==='publicidad';});
     var tot=mv.reduce(function(s,m){return s+Math.abs(+m.monto||0);},0);
     return 'En <b>'+p4.label+'</b> se gastó <b>'+fmt(tot)+'</b> en publicidad ('+mv.length+' gastos).';
   }
   // RANKING VENDEDORES
   if(/vendedor|ranking|mejor vende|quien vendio/.test(t)){
+    _asisCtx='ranking';
     var p5=_asisPeriodo(t),vs5=_asisVentas(p5),porV={};
     vs5.forEach(function(v){var n=v.vendedor||'Sin asignar';porV[n]=porV[n]||{t:0,m:0};porV[n].t+=_asisTotal(v);porV[n].m+=(+v.metros||0);});
     var arrV=Object.keys(porV).map(function(k){return [k,porV[k]];}).sort(function(a,b){return b[1].t-a[1].t;});
@@ -1980,6 +1992,7 @@ function asisResponder(texto){
   }
   // FACTURADO / VENDIDO
   if(/factur|vend|plata|peso|total|ingreso|cuanto se|cuanto facturamos|cuanto vendimos/.test(t)){
+    _asisCtx='facturado';
     var p6=_asisPeriodo(t),vs6=_asisVentas(p6);
     var tot6=vs6.reduce(function(s,v){return s+_asisTotal(v);},0);
     var mt6=vs6.reduce(function(s,v){return s+(+v.metros||0);},0);
