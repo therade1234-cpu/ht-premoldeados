@@ -1860,7 +1860,9 @@ function asisResponder(texto){
     var T={paneles:0,pc:0,term:0,reja:0,pil:0,gor:0,mt:0};
     vsm.forEach(function(v){var mm=calcMaterialesVenta(v);T.paneles+=mm.paneles;T.pc+=mm.placasComunes;T.term+=mm.terminales;T.reja+=mm.placasReja;T.pil+=mm.pilaresQty;T.gor+=mm.gorritos;T.mt+=(+v.metros||0);});
     var outm='<b>Materiales para '+rm.label+'</b> ('+vsm.length+' obras · '+T.mt.toFixed(1)+' m):<br>';
-    outm+='<br>• <b>Placas:</b> '+(T.pc+T.term)+(T.term?' ('+T.pc+' comunes + '+T.term+' terminales)':'');
+    outm+='<br>• <b>Placas comunes:</b> '+T.pc;
+    if(T.term)outm+='<br>• <b>Placas terminales:</b> '+T.term+' <span style="font-size:12px;color:#888">(última de cada panel, símil ladrillo)</span>';
+    outm+='<br>• <b>Total placas:</b> '+(T.pc+T.term);
     outm+='<br>• <b>Pilares:</b> '+T.pil;
     if(T.reja)outm+='<br>• <b>Placas reja:</b> '+T.reja;
     if(T.gor)outm+='<br>• <b>Gorritos:</b> '+T.gor;
@@ -1870,7 +1872,7 @@ function asisResponder(texto){
     vsm.forEach(function(v){var mm=calcMaterialesVenta(v);var k=v.diseno||'Sin diseño';if(!gD[k])gD[k]={pc:0,term:0,reja:0,pil:0,gor:0,mt:0,n:0};gD[k].pc+=mm.placasComunes;gD[k].term+=mm.terminales;gD[k].reja+=mm.placasReja;gD[k].pil+=mm.pilaresQty;gD[k].gor+=mm.gorritos;gD[k].mt+=(+v.metros||0);gD[k].n++;});
     var kd=Object.keys(gD).sort(function(a,b){return gD[b].mt-gD[a].mt;});
     outm+='<br><br><b>Por diseño:</b>';
-    kd.forEach(function(k){var g=gD[k];outm+='<br><br>▸ <b>'+k+'</b> ('+g.n+' obra'+(g.n>1?'s':'')+' · '+g.mt.toFixed(1)+' m):<br>&nbsp;&nbsp;Placas: '+(g.pc+g.term)+(g.term?' ('+g.pc+' comunes + '+g.term+' terminales)':'')+' · Pilares: '+g.pil+(g.reja?' · Placas reja: '+g.reja:'')+(g.gor?' · Gorritos: '+g.gor:'');});
+    kd.forEach(function(k){var g=gD[k];outm+='<br><br>▸ <b>'+k+'</b> ('+g.n+' obra'+(g.n>1?'s':'')+' · '+g.mt.toFixed(1)+' m):<br>&nbsp;&nbsp;Placas comunes: '+g.pc+(g.term?'<br>&nbsp;&nbsp;Placas terminales: '+g.term:'')+'<br>&nbsp;&nbsp;Pilares: '+g.pil+(g.reja?'<br>&nbsp;&nbsp;Placas reja: '+g.reja:'')+(g.gor?'<br>&nbsp;&nbsp;Gorritos: '+g.gor:'');});
     return outm;
   }
   // OBRAS DE MAÑANA / HOY
