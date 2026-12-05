@@ -536,7 +536,7 @@ html[data-theme="dark"] .stk-pill.out{background:#3a1a18}
         <div style="width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;flex-shrink:0">
           <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="19" height="19"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 10h.01M12 10h.01M16 10h.01"/></svg>
         </div>
-        <div><div id="home-asis-saludo" style="color:#fff;font-size:15px;font-weight:800;line-height:1.2">¡Buenos días!</div><div style="color:#FFE4D6;font-size:12.5px;font-weight:600;margin-top:1px">¿Tenés alguna consulta?</div></div>
+        <div><div id="home-asis-saludo" style="color:#fff;font-size:15px;font-weight:800;line-height:1.2">¡Buenos días!</div><div style="color:#FFE4D6;font-size:12.5px;font-weight:600;margin-top:1px">¿Querés resolver alguna consulta?</div></div>
       </div>
       <div style="display:flex;gap:8px;background:#fff;border-radius:12px;padding:6px 6px 6px 14px">
         <input id="home-asis-input" type="text" autocomplete="off" placeholder="Ej: obras de mañana, metros del mes, placas de la semana próxima..."
@@ -1862,12 +1862,25 @@ function _asisRango(t){
   var hoy=new Date(),h0=new Date(hoy.getFullYear(),hoy.getMonth(),hoy.getDate());
   if(/manana/.test(t)){var m=new Date(h0);m.setDate(m.getDate()+1);return {a:m,b:m,label:'mañana'};}
   if(/\bhoy\b/.test(t))return {a:h0,b:h0,label:'hoy'};
+  var dsr=_asisDiaSemana(t); if(dsr){var dd=new Date(dsr.date.getFullYear(),dsr.date.getMonth(),dsr.date.getDate());return {a:dd,b:dd,label:'el '+dsr.label};}
   if(/semana (que viene|proxima|entrante|siguiente)|proxima semana/.test(t)){var l=_asisLunes(h0);l.setDate(l.getDate()+7);var f=new Date(l);f.setDate(f.getDate()+6);return {a:l,b:f,label:'la semana próxima'};}
   if(/esta semana|semana actual|la semana/.test(t)){var l2=_asisLunes(h0);var f2=new Date(l2);f2.setDate(f2.getDate()+6);return {a:l2,b:f2,label:'esta semana'};}
   var p=_asisPeriodo(t),a=new Date(p.y,p.m===null?0:p.m,1),b=new Date(p.y,p.m===null?11:p.m+1,0);
   return {a:a,b:b,label:p.m===null?('el año '+p.y):('el mes de '+_ASIS_MESES[p.m])};
 }
 function _asisObrasRango(r){return (state.ventas||[]).filter(function(v){var d=parseFecha(v.fecha);return d&&!isNaN(d)&&d>=r.a&&d<=r.b;});}
+function _asisDiaSemana(t){
+  var dias={domingo:0,lunes:1,martes:2,miercoles:3,jueves:4,viernes:5,sabado:6};
+  for(var k in dias){
+    if(t.indexOf(k)>=0){
+      var hoy=new Date(),h0=new Date(hoy.getFullYear(),hoy.getMonth(),hoy.getDate());
+      var diff=(dias[k]-h0.getDay()+7)%7; if(diff===0)diff=7; // próxima ocurrencia
+      var d=new Date(h0); d.setDate(d.getDate()+diff);
+      return {date:d,label:k+' '+d.getDate()+'/'+(d.getMonth()+1)};
+    }
+  }
+  return null;
+}
 function _asisObrasDia(fechaStr,etiqueta){
   var vs=(state.ventas||[]).filter(function(v){return (v.fecha||'')===fechaStr;});
   if(!vs.length)return 'No hay obras agendadas para '+etiqueta+'. 📭';
@@ -1907,6 +1920,8 @@ function asisResponder(texto){
     kd.forEach(function(k){var g=gD[k];outm+='<br><br>▸ <b>'+k+'</b> ('+g.n+' obra'+(g.n>1?'s':'')+' · '+g.mt.toFixed(1)+' m):<br>&nbsp;&nbsp;Placas comunes: '+g.pc+(g.term?'<br>&nbsp;&nbsp;Placas terminales: '+g.term:'')+'<br>&nbsp;&nbsp;Pilares: '+g.pil+(g.reja?'<br>&nbsp;&nbsp;Placas reja: '+g.reja:'')+(g.gor?'<br>&nbsp;&nbsp;Gorritos: '+g.gor:'');});
     return outm;
   }
+  // OBRAS DE UN DÍA DE LA SEMANA (lunes, martes, ...)
+  if(/obra/.test(t)){var dsem=_asisDiaSemana(t);if(dsem)return _asisObrasDia(_asisYmd(dsem.date),'el '+dsem.label);}
   // OBRAS DE MAÑANA / HOY
   if(/obra/.test(t)&&/manana/.test(t)){var man=new Date(hoy);man.setDate(man.getDate()+1);return _asisObrasDia(_asisYmd(man),'mañana '+man.getDate()+'/'+(man.getMonth()+1));}
   if(/obra/.test(t)&&/\bhoy\b/.test(t)){return _asisObrasDia(_asisYmd(hoy),'hoy '+hoy.getDate()+'/'+(hoy.getMonth()+1));}
@@ -2068,7 +2083,7 @@ function aplicarRolBotones(rol){
   var ab=document.getElementById('home-asis-bar');
   if(ab)ab.style.display=(rol==='admin')?'':'none';
   var sl=document.getElementById('home-asis-saludo');
-  if(sl){var h=new Date().getHours();sl.textContent=h<12?'¡Buenos días!':(h<20?'¡Buenas tardes!':'¡Buenas noches!');}
+  if(sl){var h=new Date().getHours();var sal=h<12?'¡Buenos días':(h<20?'¡Buenas tardes':'¡Buenas noches');sl.textContent=sal+', Mónica y Pablo!';}
 }
 function panelPermitido(panel,rol){
   var btns=document.querySelectorAll('.home-btn');
