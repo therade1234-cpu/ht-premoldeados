@@ -3341,7 +3341,7 @@ function renderRecibo(){
   if(adicional)lineasConcepto+='<div style="font-size:13px;color:#1A1A1A;margin-bottom:5px">'+adicional+'</div>';
 
   // Logo HT (texto estilizado igual que presupuesto)
-  var logoHTML='<div style="display:grid;grid-template-columns:repeat(4,11px);grid-template-rows:repeat(4,11px);gap:2px;margin-bottom:6px">'+
+  var logoHTML='<div style="display:grid;grid-template-columns:repeat(4,8px);grid-template-rows:repeat(4,8px);gap:2px;margin:0 0 5px auto">'+
     ['t','t','o3','o1','t','o2','o2','o1','o3','o2','o1','o1','o3','o3','o1','o4'].map(function(k){
       var c={t:'transparent',o1:'#F0997B',o2:'#E8744A',o3:'#993C1D',o4:'#D85A30'};
       return'<div style="background:'+c[k]+';border-radius:1px"></div>';
@@ -3361,10 +3361,10 @@ function renderRecibo(){
         '<div style="font-size:20px;font-weight:700;color:#D85A30;margin-top:8px;letter-spacing:1px">N° '+num+'</div>'+
       '</div>'+
       // Logo arriba derecha
-      '<div style="position:absolute;top:28px;right:40px;z-index:3;text-align:right">'+
+      '<div style="position:absolute;top:24px;right:40px;z-index:3;text-align:right">'+
         logoHTML+
-        '<div style="font-size:22px;font-weight:900;color:#fff;line-height:1;letter-spacing:.5px">HT<br>PREMOL<br>DEADOS</div>'+
-        '<div style="font-size:8px;color:#CCC;letter-spacing:2px;margin-top:4px">CERCOS PREMOLDEADOS</div>'+
+        '<div style="font-size:17px;font-weight:900;color:#fff;line-height:1.05;letter-spacing:.5px">HT<br>PREMOLDEADOS</div>'+
+        '<div style="font-size:7.5px;color:#CCC;letter-spacing:2px;margin-top:4px">CERCOS PREMOLDEADOS</div>'+
       '</div>'+
     '</div>'+
 
