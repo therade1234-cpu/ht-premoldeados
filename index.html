@@ -3505,6 +3505,7 @@ function renderGarantia(){
   if(!el)return;
   var g=function(id){var e=document.getElementById(id);return e?e.value:'';};
   var cliente=g('gar-cliente')||'__________________________';
+  var dni=g('gar-dni')||'____________';
   var domicilio=g('gar-domicilio')||'__________________________';
   var metros=g('gar-metros')||'____';
   var altura=g('gar-altura')||'2,00 m';
@@ -3528,7 +3529,7 @@ function renderGarantia(){
     '<div style="margin:22px 40px 0;background:#3A3B3D;color:#fff;font-size:18px;font-weight:800;padding:11px 22px;border-radius:4px">Carta de garantía en cercos premoldeados de hormigón vibrado:</div>'+
     // CUERPO
     '<div style="margin:22px 44px 0">'+
-      '<p style="'+p+'">Por medio de la presente, la empresa <b>HT PREMOLDEADOS</b> emite esta carta de garantía con una vigencia de <b>'+anios+' AÑOS</b> de garantía de colocación a partir de su fecha de '+fecha+' de emisión, a favor de <b>'+cliente+'</b>, con el domicilio <b>'+domicilio+'</b>. Debido a la adquisición de <b>'+metros+' MTS LINEALES POR '+altura+' DE ALTURA</b> de cerco premoldeados de hormigón vibrado.</p>'+
+      '<p style="'+p+'">Por medio de la presente, la empresa <b>HT PREMOLDEADOS</b> emite esta carta de garantía con una vigencia de <b>'+anios+' AÑOS</b> de garantía de colocación a partir de su fecha de '+fecha+' de emisión, a favor de <b>'+cliente+'</b>, DNI <b>'+dni+'</b>, con el domicilio <b>'+domicilio+'</b>. Debido a la adquisición de <b>'+metros+' MTS LINEALES POR '+altura+' DE ALTURA</b> de cerco premoldeados de hormigón vibrado.</p>'+
       '<p style="'+p+'">Es responsabilidad del comprador reportar cualquier falla que se presente con el producto indicado.</p>'+
       '<p style="'+p+'">El objetivo de esta garantía es: cubrir daños por materiales defectuosos, errores de fabricación, tanto de las placas como de sus componentes, lo que será reparado sin costo. Condiciones de la garantía:</p>'+
       '<ul style="margin:0 0 11px;padding-left:22px;font-size:14px;color:#1A1A1A;line-height:1.6;text-align:justify">'+
@@ -6112,6 +6113,7 @@ restaurarSesion();
       <div class="card" style="overflow-y:auto;max-height:85vh">
         <div class="card-title">Datos de la garantía</div>
         <div class="form-group" style="margin-bottom:10px"><label class="form-label">Cliente (a favor de)</label><input type="text" id="gar-cliente" placeholder="Nombre y apellido" oninput="renderGarantia()" /></div>
+        <div class="form-group" style="margin-bottom:10px"><label class="form-label">DNI del cliente</label><input type="text" id="gar-dni" placeholder="Ej: 30.123.456" oninput="renderGarantia()" /></div>
         <div class="form-group" style="margin-bottom:10px"><label class="form-label">Domicilio</label><input type="text" id="gar-domicilio" placeholder="Dirección de la obra" oninput="renderGarantia()" /></div>
         <div class="form-row">
           <div class="form-group"><label class="form-label">Metros lineales</label><input type="text" id="gar-metros" placeholder="Ej: 20" oninput="renderGarantia()" /></div>
