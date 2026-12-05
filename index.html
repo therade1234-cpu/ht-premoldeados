@@ -1865,6 +1865,12 @@ function asisResponder(texto){
     if(T.reja)outm+='<br>• <b>Placas reja:</b> '+T.reja;
     if(T.gor)outm+='<br>• <b>Gorritos:</b> '+T.gor;
     outm+='<br>• Paneles: '+T.paneles;
+    // Desglose por diseño
+    var gD={};
+    vsm.forEach(function(v){var mm=calcMaterialesVenta(v);var k=v.diseno||'Sin diseño';if(!gD[k])gD[k]={pc:0,term:0,reja:0,pil:0,gor:0,mt:0,n:0};gD[k].pc+=mm.placasComunes;gD[k].term+=mm.terminales;gD[k].reja+=mm.placasReja;gD[k].pil+=mm.pilaresQty;gD[k].gor+=mm.gorritos;gD[k].mt+=(+v.metros||0);gD[k].n++;});
+    var kd=Object.keys(gD).sort(function(a,b){return gD[b].mt-gD[a].mt;});
+    outm+='<br><br><b>Por diseño:</b>';
+    kd.forEach(function(k){var g=gD[k];outm+='<br><br>▸ <b>'+k+'</b> ('+g.n+' obra'+(g.n>1?'s':'')+' · '+g.mt.toFixed(1)+' m):<br>&nbsp;&nbsp;Placas: '+(g.pc+g.term)+(g.term?' ('+g.pc+' comunes + '+g.term+' terminales)':'')+' · Pilares: '+g.pil+(g.reja?' · Placas reja: '+g.reja:'')+(g.gor?' · Gorritos: '+g.gor:'');});
     return outm;
   }
   // OBRAS DE MAÑANA / HOY
