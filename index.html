@@ -536,7 +536,7 @@ html[data-theme="dark"] .stk-pill.out{background:#3a1a18}
         <div style="width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;flex-shrink:0">
           <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="19" height="19"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 10h.01M12 10h.01M16 10h.01"/></svg>
         </div>
-        <div style="color:#fff;font-size:15px;font-weight:800">¿Querés resolver alguna consulta?</div>
+        <div><div id="home-asis-saludo" style="color:#fff;font-size:15px;font-weight:800;line-height:1.2">¡Buenos días!</div><div style="color:#FFE4D6;font-size:12.5px;font-weight:600;margin-top:1px">¿Tenés alguna consulta?</div></div>
       </div>
       <div style="display:flex;gap:8px;background:#fff;border-radius:12px;padding:6px 6px 6px 14px">
         <input id="home-asis-input" type="text" autocomplete="off" placeholder="Ej: obras de mañana, metros del mes, placas de la semana próxima..."
@@ -2067,6 +2067,8 @@ function aplicarRolBotones(rol){
   });
   var ab=document.getElementById('home-asis-bar');
   if(ab)ab.style.display=(rol==='admin')?'':'none';
+  var sl=document.getElementById('home-asis-saludo');
+  if(sl){var h=new Date().getHours();sl.textContent=h<12?'¡Buenos días!':(h<20?'¡Buenas tardes!':'¡Buenas noches!');}
 }
 function panelPermitido(panel,rol){
   var btns=document.querySelectorAll('.home-btn');
