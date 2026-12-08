@@ -554,7 +554,29 @@ html[data-theme="dark"] .stk-pill.out{background:#3a1a18}
     </div>
   </div>
   <button onclick="cerrarSesion()" style="position:absolute;top:20px;right:20px;background:#fff;border:1.5px solid #CCC;border-radius:8px;padding:7px 14px;font-size:12px;font-weight:600;color:#666;cursor:pointer;font-family:inherit">Cambiar perfil</button>
-  <button onclick="toggleTema()" class="btn-tema" style="position:absolute;top:20px;left:20px"><span class="btn-tema-icon">🌙</span> <span class="btn-tema-txt">Modo oscuro</span></button>
+  <button onclick="abrirAjustes()" class="btn-tema" style="position:absolute;top:20px;left:20px;display:inline-flex;align-items:center;gap:6px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg> Ajustes</button>
+
+  <!-- MODAL AJUSTES -->
+  <div id="modal-ajustes" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:2100;align-items:center;justify-content:center" onclick="if(event.target===this)cerrarAjustes()">
+    <div style="background:#fff;border-radius:18px;width:380px;max-width:92vw;max-height:88vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.3);font-family:inherit">
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:18px 20px;border-bottom:1px solid #EEE">
+        <div style="font-size:16px;font-weight:800;color:#1A1A1A">Ajustes</div>
+        <button onclick="cerrarAjustes()" style="background:none;border:none;font-size:20px;color:#999;cursor:pointer">✕</button>
+      </div>
+      <div style="padding:18px 20px">
+        <div style="font-size:12px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px">Tema</div>
+        <div style="display:flex;gap:8px;margin-bottom:22px">
+          <button id="aj-tema-claro" onclick="setTema(false);_ajSync()" style="flex:1;padding:12px;border-radius:10px;border:2px solid #E5E5E5;background:#fff;cursor:pointer;font-weight:600;font-family:inherit">☀️ Claro</button>
+          <button id="aj-tema-oscuro" onclick="setTema(true);_ajSync()" style="flex:1;padding:12px;border-radius:10px;border:2px solid #E5E5E5;background:#fff;cursor:pointer;font-weight:600;font-family:inherit">🌙 Oscuro</button>
+        </div>
+        <div style="font-size:12px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px">Color principal</div>
+        <div id="aj-colores" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:22px"></div>
+        <div style="font-size:12px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px">Inicio</div>
+        <label style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;cursor:pointer;font-size:14px;color:#1A1A1A">Barra del asistente<input type="checkbox" id="aj-asisbar" onchange="setAjuste('asisbar',this.checked)" style="width:18px;height:18px"></label>
+        <label style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid #F2F2F2;cursor:pointer;font-size:14px;color:#1A1A1A">Avisos en los botones (ej: "Debe $X")<input type="checkbox" id="aj-badges" onchange="setAjuste('badges',this.checked)" style="width:18px;height:18px"></label>
+      </div>
+    </div>
+  </div>
   <div class="home-grid">
     <button class="home-btn rol-vendedor rol-admin" onclick="openPanel('ventas')">
       <div class="home-btn-icon-wrap">
@@ -2276,7 +2298,7 @@ function construirHome(rol){
       b.style.display='';b.setAttribute('data-cat','1');b.style.setProperty('--cat',cat.c);
       var w=b.querySelector('.home-btn-icon-wrap');if(w)w.style.background=_hexA(cat.c,0.12);
       var old=b.querySelector('.home-btn-badge');if(old)old.remove();
-      var bd=_homeBadge(_panelIdOf(b));if(bd){var sp=document.createElement('span');sp.className='home-btn-badge';sp.style.background=bd.c;sp.textContent=bd.txt;b.appendChild(sp);}
+      var bd=(typeof ajuste==='function'&&!ajuste('badges'))?null:_homeBadge(_panelIdOf(b));if(bd){var sp=document.createElement('span');sp.className='home-btn-badge';sp.style.background=bd.c;sp.textContent=bd.txt;b.appendChild(sp);}
       sg.appendChild(b);
     });
     sec.appendChild(sg);host.appendChild(sec);
@@ -2291,7 +2313,7 @@ function aplicarRolBotones(rol){
   });
   construirHome(rol);
   var ab=document.getElementById('home-asis-bar');
-  if(ab)ab.style.display=(rol==='admin')?'':'none';
+  if(ab)ab.style.display=(rol==='admin'&&(typeof ajuste!=='function'||ajuste('asisbar')))?'':'none';
   var sl=document.getElementById('home-asis-saludo');
   if(sl){var h=new Date().getHours();var sal=h<12?'¡Buenos días':(h<20?'¡Buenas tardes':'¡Buenas noches');sl.textContent=sal+', Mónica y Pablo!';}
 }
@@ -2319,6 +2341,45 @@ function toggleTema(){
   setTema(document.documentElement.getAttribute('data-theme')!=='dark');
 }
 (function(){if(localStorage.getItem('ht-tema')==='dark')setTema(true);})();
+// ===== AJUSTES (engranaje) =====
+var ACENTOS=[
+  {k:'naranja',n:'Naranja',v:['#D85A30','#F0997B','#993C1D','#FDF3EF']},
+  {k:'azul',n:'Azul',v:['#2563EB','#93B4FB','#1E40AF','#EFF4FE']},
+  {k:'verde',n:'Verde',v:['#16A34A','#86EFAC','#15803D','#ECFBF0']},
+  {k:'violeta',n:'Violeta',v:['#7C3AED','#C4A6FB','#5B21B6','#F3EEFE']},
+  {k:'rojo',n:'Rojo',v:['#DC2626','#FCA5A5','#991B1B','#FEF0F0']},
+  {k:'rosa',n:'Rosa',v:['#DB2777','#F9A8D4','#9D174D','#FDEFF6']},
+  {k:'cyan',n:'Cian',v:['#0891B2','#7DD3E8','#0E5F75','#ECFAFD']}
+];
+function _lget(k,def){try{var v=localStorage.getItem(k);return v===null?def:v;}catch(e){return def;}}
+function _lset(k,v){try{localStorage.setItem(k,v);}catch(e){}}
+function aplicarAcento(k){
+  var a=ACENTOS.filter(function(x){return x.k===k;})[0]||ACENTOS[0];
+  var r=document.documentElement.style;
+  r.setProperty('--or',a.v[0]);r.setProperty('--or-l',a.v[1]);r.setProperty('--or-d',a.v[2]);r.setProperty('--or-bg',a.v[3]);
+  _lset('ht-acento',a.k);
+}
+function ajuste(k){return _lget('ht-aj-'+k,'1')==='1';}
+function setAjuste(k,on){_lset('ht-aj-'+k,on?'1':'0');if(k==='asisbar'){var ab=document.getElementById('home-asis-bar');if(ab)ab.style.display=(on&&rolActual==='admin')?'':'none';}if(k==='badges'){construirHome(rolActual);}}
+function abrirAjustes(){
+  var cont=document.getElementById('aj-colores');
+  if(cont){var cur=_lget('ht-acento','naranja');cont.innerHTML=ACENTOS.map(function(a){return '<div onclick="aplicarAcento(\''+a.k+'\');_ajSync()" title="'+a.n+'" style="width:34px;height:34px;border-radius:50%;cursor:pointer;background:'+a.v[0]+';border:3px solid '+(a.k===cur?'#1A1A1A':'transparent')+';box-shadow:0 1px 3px rgba(0,0,0,.2)" data-ac="'+a.k+'"></div>';}).join('');}
+  _ajSync();
+  document.getElementById('modal-ajustes').style.display='flex';
+}
+function cerrarAjustes(){document.getElementById('modal-ajustes').style.display='none';}
+function _ajSync(){
+  var dark=document.documentElement.getAttribute('data-theme')==='dark';
+  var c=document.getElementById('aj-tema-claro'),o=document.getElementById('aj-tema-oscuro');
+  if(c)c.style.borderColor=dark?'#E5E5E5':'var(--or)';
+  if(o)o.style.borderColor=dark?'var(--or)':'#E5E5E5';
+  var cur=_lget('ht-acento','naranja');
+  document.querySelectorAll('#aj-colores [data-ac]').forEach(function(el){el.style.borderColor=(el.getAttribute('data-ac')===cur)?'#1A1A1A':'transparent';});
+  var ab=document.getElementById('aj-asisbar');if(ab)ab.checked=ajuste('asisbar');
+  var bg=document.getElementById('aj-badges');if(bg)bg.checked=ajuste('badges');
+}
+(function(){aplicarAcento(_lget('ht-acento','naranja'));})();
+// ===============================
 function cerrarSesion(){
   _panelActivo=null;
   try{localStorage.removeItem('ht-rol');localStorage.removeItem('ht-panel');}catch(e){}
