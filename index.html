@@ -689,6 +689,48 @@ html[data-theme="dark"] .stk-pill.out{background:#3a1a18}
       <div class="home-btn-title">ASISTENTE</div>
       <div class="home-btn-desc">Preguntá por obras, metros y ventas</div>
     </button>
+    <button class="home-btn rol-admin" onclick="openPanel('proveedores')">
+      <div class="home-btn-icon-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#D85A30" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="22" height="22"><path d="M3 9l1-5h16l1 5"/><path d="M4 9v11h16V9"/><path d="M9 20v-6h6v6"/></svg>
+      </div>
+      <div class="home-btn-title">PROVEEDORES</div>
+      <div class="home-btn-desc">Contactos y compras por material</div>
+    </button>
+  </div>
+</div>
+
+<!-- PROVEEDORES -->
+<div class="inner" id="inner-proveedores">
+  <div class="topbar">
+    <button class="back-btn" onclick="goHome()">&#8592; Inicio</button>
+    <span class="tb-title">Proveedores</span>
+  </div>
+  <div class="content" style="max-width:860px;margin:0 auto">
+    <div class="two-col" style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px">
+      <div class="card">
+        <div class="card-title">Nuevo proveedor</div>
+        <div class="form-group" style="margin-bottom:8px"><label class="form-label">Nombre</label><input type="text" id="prov-n-nombre" placeholder="Nombre del proveedor" /></div>
+        <div class="form-group" style="margin-bottom:8px"><label class="form-label">Material / rubro</label><input type="text" id="prov-n-material" list="prov-materiales" placeholder="Ej: Hierro, Arena, Cemento..." />
+          <datalist id="prov-materiales"><option>Hierro</option><option>Arena</option><option>Cemento</option><option>Piedra</option><option>Maderas</option><option>Alambre</option><option>Pintura</option><option>Combustible</option><option>Ferretería</option><option>Otro</option></datalist></div>
+        <div class="form-group" style="margin-bottom:10px"><label class="form-label">Teléfono / contacto</label><input type="text" id="prov-n-tel" placeholder="Opcional" /></div>
+        <button class="btn-primary" style="width:100%" onclick="provAgregar()">Agregar proveedor</button>
+      </div>
+      <div class="card">
+        <div class="card-title">Registrar compra</div>
+        <div class="form-group" style="margin-bottom:8px"><label class="form-label">Proveedor</label><select id="prov-c-prov"></select></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <div class="form-group" style="margin-bottom:8px"><label class="form-label">Fecha</label><input type="date" id="prov-c-fecha" /></div>
+          <div class="form-group" style="margin-bottom:8px"><label class="form-label">Cantidad</label><input type="text" id="prov-c-cant" placeholder="Ej: 500 kg" /></div>
+        </div>
+        <div class="form-group" style="margin-bottom:8px"><label class="form-label">Detalle</label><input type="text" id="prov-c-detalle" placeholder="Ej: Hierro del 8" /></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <div class="form-group" style="margin-bottom:8px"><label class="form-label">Total ($)</label><input type="text" id="prov-c-monto" placeholder="0" /></div>
+          <div class="form-group" style="margin-bottom:10px"><label class="form-label">Abonado ($)</label><input type="text" id="prov-c-pagado" placeholder="0" /></div>
+        </div>
+        <button class="btn-primary" style="width:100%" onclick="compraAgregar()">Registrar compra</button>
+      </div>
+    </div>
+    <div id="prov-list"></div>
   </div>
 </div>
 
@@ -1579,7 +1621,7 @@ const OC=['#D85A30','#E8744A','#993C1D','#F0997B','#BA7517','#5DCAA5','#7F77DD']
 const CAT_LABEL={obras:'Obras',senas:'Señas',publicidad:'Publicidad',sueldos:'Sueldos',fabrica:'Fábrica',materiales:'Materiales',vales:'Vales',fletes:'Fletes',ferreteria:'Ferretería',nafta:'Nafta',gastos_calle:'Gastos de calle',sueldos_oficina:'Sueldos oficina',pago_chicos_obra:'Pago semanal chicos de obra',nominas:'Nóminas',otro:'Otro'};
 
 // ---- PERSISTENCIA EN TIEMPO REAL (Vercel Edge Config) ----
-let state={ movimientos:[], ventas:[], vendedores:[], visitas:[], reparaciones:[], campanias:[], mktMedia:[], stock:[], produccion:[], fletesZonas:[], _deleted:[] };
+let state={ movimientos:[], ventas:[], vendedores:[], visitas:[], reparaciones:[], campanias:[], mktMedia:[], stock:[], produccion:[], fletesZonas:[], proveedores:[], comprasProv:[], _deleted:[] };
 let _panelActivo = null;
 let _saving = false;
 let _lastSave = 0;
@@ -1668,7 +1710,9 @@ function applyData(data){
   state.stock=mergeArr(data.stock, state.stock, del);
   state.produccion=mergeArr(data.produccion, state.produccion, del);
   state.mktMedia=mergeArr(data.mktMedia, state.mktMedia, del);
-  ensureIds(state.ventas);ensureIds(state.movimientos);ensureIds(state.visitas);ensureIds(state.reparaciones);ensureIds(state.campanias);ensureIds(state.mktMedia);ensureIds(state.stock);ensureIds(state.produccion);
+  state.proveedores=mergeArr(data.proveedores, state.proveedores, del);
+  state.comprasProv=mergeArr(data.comprasProv, state.comprasProv, del);
+  ensureIds(state.ventas);ensureIds(state.movimientos);ensureIds(state.visitas);ensureIds(state.reparaciones);ensureIds(state.campanias);ensureIds(state.mktMedia);ensureIds(state.stock);ensureIds(state.produccion);ensureIds(state.proveedores);ensureIds(state.comprasProv);
   if(Array.isArray(data.vendedores))state.vendedores=data.vendedores;
   if(Array.isArray(data.fletesZonas))state.fletesZonas=data.fletesZonas;
   if(fleteEnsureSeed()){ setTimeout(function(){ if(!_saving) saveState(); },300); }
@@ -1698,7 +1742,8 @@ function _fuePisado(remote){
   }
   return falta(state.ventas,remote.ventas)||falta(state.movimientos,remote.movimientos)||
          falta(state.visitas,remote.visitas)||falta(state.reparaciones,remote.reparaciones)||
-         falta(state.stock,remote.stock)||falta(state.produccion,remote.produccion);
+         falta(state.stock,remote.stock)||falta(state.produccion,remote.produccion)||
+         falta(state.proveedores,remote.proveedores)||falta(state.comprasProv,remote.comprasProv);
 }
 async function saveState(){
   if(_saving){_pendingSave=true;return true;}
@@ -1706,7 +1751,7 @@ async function saveState(){
   _pendingSave = false;
   let _ok=false, _reSave=false;
   try {
-    ensureIds(state.ventas);ensureIds(state.movimientos);ensureIds(state.visitas);ensureIds(state.reparaciones);ensureIds(state.campanias);ensureIds(state.mktMedia);ensureIds(state.stock);ensureIds(state.produccion);
+    ensureIds(state.ventas);ensureIds(state.movimientos);ensureIds(state.visitas);ensureIds(state.reparaciones);ensureIds(state.campanias);ensureIds(state.mktMedia);ensureIds(state.stock);ensureIds(state.produccion);ensureIds(state.proveedores);ensureIds(state.comprasProv);
     // 1) Traer lo último del servidor y COMBINARLO (no pisar cambios de otros dispositivos)
     try {
       const rg = await fetch('/api/data', { cache:'no-store' });
@@ -1722,13 +1767,15 @@ async function saveState(){
         state.stock = mergeArr(remote.stock, state.stock, state._deleted);
         state.produccion = mergeArr(remote.produccion, state.produccion, state._deleted);
         state.mktMedia = mergeArr(remote.mktMedia, state.mktMedia, state._deleted);
+        state.proveedores = mergeArr(remote.proveedores, state.proveedores, state._deleted);
+        state.comprasProv = mergeArr(remote.comprasProv, state.comprasProv, state._deleted);
       }
     } catch(e){}
     // 2) Escribir el resultado combinado
     const r = await fetch('/api/data', {
       method:'POST',
       headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ movimientos: state.movimientos, ventas: state.ventas, vendedores: state.vendedores, fletesZonas: state.fletesZonas, nomPlanilla: (_nomDirty ? nomPlanilla : undefined), visitas: state.visitas, reparaciones: state.reparaciones, campanias: state.campanias, mktMedia: state.mktMedia, stock: state.stock, produccion: state.produccion, _deleted: state._deleted })
+      body: JSON.stringify({ movimientos: state.movimientos, ventas: state.ventas, vendedores: state.vendedores, fletesZonas: state.fletesZonas, nomPlanilla: (_nomDirty ? nomPlanilla : undefined), visitas: state.visitas, reparaciones: state.reparaciones, campanias: state.campanias, mktMedia: state.mktMedia, stock: state.stock, produccion: state.produccion, proveedores: state.proveedores, comprasProv: state.comprasProv, _deleted: state._deleted })
     });
     const result = await r.json();
     if(!result.ok) {
@@ -1814,6 +1861,7 @@ function openPanel(id){
   else if(id==='garantia')renderGarantia();
   else if(id==='contrato')renderContrato();
   else if(id==='asistente')renderAsistente();
+  else if(id==='proveedores')renderProveedores();
   else if(id==='presentismo')renderPresentismo();
   else if(id==='nominas'){
     if(typeof pOperarios!=='undefined'){
@@ -2022,6 +2070,100 @@ function renderAsistente(){
   if(ch)ch.innerHTML=chips.map(function(x){return '<button onclick="asisPreg(this.textContent)" style="background:#FDF3EF;color:#993C1D;border:1px solid #F0D0C0;border-radius:20px;padding:7px 13px;font-size:12.5px;font-weight:600;cursor:pointer">'+x+'</button>';}).join('');
   var inp=document.getElementById('asis-input');if(inp)setTimeout(function(){inp.focus();},60);
 }
+// ================= PROVEEDORES =================
+var _provExpand={};
+function _provFmt(n){return '$'+Math.round(n||0).toLocaleString('es-AR');}
+function _provComprasDe(id){return (state.comprasProv||[]).filter(function(c){return c.provId===id;}).sort(function(a,b){return (b.fecha||'').localeCompare(a.fecha||'');});}
+function _provSaldo(id){return _provComprasDe(id).reduce(function(s,c){return s+((+c.monto||0)-(+c.pagado||0));},0);}
+function renderProveedores(){
+  // Combo de proveedores en el form de compra
+  var sel=document.getElementById('prov-c-prov');
+  if(sel){var prev=sel.value;var ps=(state.proveedores||[]).slice().sort(function(a,b){return (a.nombre||'').localeCompare(b.nombre||'');});
+    sel.innerHTML='<option value="">Seleccionar...</option>'+ps.map(function(p){return '<option value="'+p.id+'">'+(p.nombre||'')+(p.material?' ('+p.material+')':'')+'</option>';}).join('');
+    if(prev)sel.value=prev;}
+  var fc=document.getElementById('prov-c-fecha');if(fc&&!fc.value){var h=new Date();fc.value=h.getFullYear()+'-'+String(h.getMonth()+1).padStart(2,'0')+'-'+String(h.getDate()).padStart(2,'0');}
+  var cont=document.getElementById('prov-list');if(!cont)return;
+  var provs=state.proveedores||[];
+  if(!provs.length){cont.innerHTML='<div style="text-align:center;color:#A0A0A0;font-size:13px;padding:30px 0">Todavía no cargaste proveedores. Agregá el primero arriba.</div>';return;}
+  // Agrupar por material
+  var grupos={};
+  provs.forEach(function(p){var k=p.material||'Sin categoría';(grupos[k]=grupos[k]||[]).push(p);});
+  var keys=Object.keys(grupos).sort(function(a,b){return a.localeCompare(b);});
+  cont.innerHTML=keys.map(function(k){
+    var items=grupos[k].slice().sort(function(a,b){return (a.nombre||'').localeCompare(b.nombre||'');});
+    return '<div style="margin-bottom:18px">'+
+      '<div style="font-size:12px;font-weight:800;color:#993C1D;text-transform:uppercase;letter-spacing:.06em;margin:0 2px 8px">'+k+'</div>'+
+      items.map(function(p){
+        var saldo=_provSaldo(p.id);
+        var compras=_provComprasDe(p.id);
+        var abierto=!!_provExpand[p.id];
+        var saldoHtml=saldo>0?'<span style="color:#C62828;font-weight:700">Debe '+_provFmt(saldo)+'</span>':'<span style="color:#2E7D32;font-weight:700">Al día</span>';
+        var detalle='';
+        if(abierto){
+          detalle='<div style="padding:4px 14px 12px">'+
+            (compras.length?compras.map(function(c){
+              var debe=(+c.monto||0)-(+c.pagado||0);
+              return '<div style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid #F0F0F0;font-size:12.5px">'+
+                '<div><b>'+(c.fecha?c.fecha.split("-").reverse().join("/"):"—")+'</b> · '+(c.detalle||'—')+(c.cant?' · '+c.cant:'')+'</div>'+
+                '<div style="text-align:right;white-space:nowrap">'+_provFmt(c.monto)+(debe>0?' · <span style="color:#C62828">debe '+_provFmt(debe)+'</span>':' · <span style="color:#2E7D32">pago</span>')+
+                ' <span onclick="compraEliminar(\''+c.id+'\')" style="cursor:pointer;color:#C0C0C0;margin-left:6px">✕</span></div>'+
+              '</div>';
+            }).join(''):'<div style="color:#A0A0A0;font-size:12px;padding:8px 0">Sin compras registradas.</div>')+
+          '</div>';
+        }
+        return '<div style="border:1px solid #E8E8E8;border-radius:12px;margin-bottom:8px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.05)">'+
+          '<div onclick="provToggle(\''+p.id+'\')" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;cursor:pointer">'+
+            '<div><div style="font-weight:700;color:#1A1A1A;font-size:14px">'+(p.nombre||'—')+'</div>'+(p.tel?'<div style="font-size:11.5px;color:#888;margin-top:2px">📞 '+p.tel+'</div>':'')+'</div>'+
+            '<div style="text-align:right;font-size:12.5px">'+saldoHtml+'<div style="font-size:10px;color:#B0B0B0;margin-top:2px">'+compras.length+' compra'+(compras.length!==1?'s':'')+' '+(abierto?'▲':'▼')+'</div></div>'+
+          '</div>'+detalle+
+          '<div style="text-align:right;padding:0 10px 8px"><span onclick="provEliminar(\''+p.id+'\')" style="cursor:pointer;font-size:11px;color:#C0C0C0">eliminar proveedor</span></div>'+
+        '</div>';
+      }).join('')+
+    '</div>';
+  }).join('');
+}
+function provToggle(id){_provExpand[id]=!_provExpand[id];renderProveedores();}
+function provAgregar(){
+  var n=document.getElementById('prov-n-nombre'),m=document.getElementById('prov-n-material'),t=document.getElementById('prov-n-tel');
+  var nombre=(n?n.value:'').trim();
+  if(!nombre){alert('Poné el nombre del proveedor.');return;}
+  state.proveedores.push(touch({nombre:nombre,material:(m?m.value:'').trim()||'Sin categoría',tel:(t?t.value:'').trim()}));
+  if(n)n.value='';if(m)m.value='';if(t)t.value='';
+  if(typeof saveState==='function')saveState();
+  renderProveedores();
+}
+function compraAgregar(){
+  var g=function(id){var e=document.getElementById(id);return e?e.value:'';};
+  var provId=g('prov-c-prov');
+  if(!provId){alert('Elegí un proveedor.');return;}
+  var monto=parseMonto(g('prov-c-monto')), pagado=parseMonto(g('prov-c-pagado'));
+  state.comprasProv.push(touch({provId:provId,fecha:g('prov-c-fecha'),detalle:g('prov-c-detalle').trim(),cant:g('prov-c-cant').trim(),monto:monto,pagado:pagado}));
+  ['prov-c-detalle','prov-c-cant','prov-c-monto','prov-c-pagado'].forEach(function(id){var e=document.getElementById(id);if(e)e.value='';});
+  _provExpand[provId]=true;
+  if(typeof saveState==='function')saveState();
+  renderProveedores();
+}
+function provEliminar(id){
+  showConfirm('Eliminar proveedor','Se borra el proveedor y sus compras registradas. ¿Continuar?').then(function(ok){
+    if(!ok)return;
+    _provComprasDe(id).forEach(function(c){tombstone(c.id);});
+    state.comprasProv=state.comprasProv.filter(function(c){return c.provId!==id;});
+    tombstone(id);
+    state.proveedores=state.proveedores.filter(function(p){return p.id!==id;});
+    if(typeof saveState==='function')saveState();
+    renderProveedores();
+  });
+}
+function compraEliminar(id){
+  showConfirm('Eliminar compra','¿Borrar esta compra?').then(function(ok){
+    if(!ok)return;
+    tombstone(id);
+    state.comprasProv=state.comprasProv.filter(function(c){return c.id!==id;});
+    if(typeof saveState==='function')saveState();
+    renderProveedores();
+  });
+}
+// ===============================================
 function homeAsisGo(){
   var inp=document.getElementById('home-asis-input');
   var q=(inp?inp.value:'').trim();
