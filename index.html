@@ -2334,7 +2334,7 @@ function renderResumenDia(rol){
     var _nh=0; for(var _i=0;_i<mi.length;_i++){_nh=(_nh*31+mi.charCodeAt(_i))>>>0;}
     var _hoyIdx=(Math.floor(hoy.getTime()/864e5)+_nh)%_frases.length;
     var _frase=_frases[_hoyIdx];
-    if((mi||'').toLowerCase().indexOf('carolina')!==-1){_frase+=' Te deseo un día de éxito. ❤️';}
+    if((mi||'').toLowerCase().indexOf('carolina')!==-1){_frase+=' <b>Te deseo un día de éxito.</b> ❤️';}
     var h='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><div style="font-weight:800;color:var(--or-d);font-size:15px">¡Hola '+mi+'! 👋</div><span onclick="cambiarMiVendedor()" style="font-size:11px;color:#888;cursor:pointer">cambiar</span></div>';
     h+='<div style="font-size:13px;font-style:italic;color:#555;margin-bottom:12px">'+_frase+'</div>';
     if(misMan.length){h+='<div style="background:#FFF3CD;border:1px solid #F0D98A;border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:13px;color:#7A5C00"><b>⚠️ Mañana tenés '+misMan.length+' obra'+(misMan.length>1?'s':'')+'.</b> No te olvides de hacer el repaso hoy.'+lista(misMan)+'</div>';}
