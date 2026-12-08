@@ -2345,7 +2345,11 @@ function renderResumenDia(rol){
     var mtMes=mesV.reduce(function(s,v){return s+(+v.metros||0);},0);
     var deuda=(state.proveedores||[]).reduce(function(s,p){return s+Math.max(0,(typeof _provSaldo==='function'?_provSaldo(p.id):0));},0);
     var tile=function(t,v,c){return '<div style="flex:1;min-width:110px"><div style="font-size:10.5px;color:#888;font-weight:700;text-transform:uppercase;letter-spacing:.03em">'+t+'</div><div style="font-size:18px;font-weight:800;color:'+(c||'#1A1A1A')+';margin-top:2px">'+v+'</div></div>';};
-    var inner='<div style="font-weight:800;color:var(--or-d);margin-bottom:12px;font-size:15px">Resumen de hoy</div><div style="display:flex;flex-wrap:wrap;gap:16px">'+
+    var _fProf=['Van por buen camino. El crecimiento se construye día a día.','Los días difíciles también son parte del proceso del éxito.','La constancia de hoy es el resultado de mañana. Sigan así.','Cada decisión suma: el negocio avanza gracias a su trabajo.','Los buenos resultados son fruto de la disciplina sostenida.','Paso firme y visión clara: así se construye algo grande.','Lo que están haciendo hoy marca la diferencia a largo plazo.','Un negocio sólido se forja con paciencia y compromiso. Vamos bien.'];
+    var _profIdx=(Math.floor(hoy.getTime()/864e5))%_fProf.length;
+    var inner='<div style="font-weight:800;color:var(--or-d);margin-bottom:4px;font-size:15px">Resumen de hoy</div>'+
+      '<div style="font-size:12.5px;color:#666;font-style:italic;border-left:3px solid var(--or-l);padding-left:10px;margin-bottom:14px">'+_fProf[_profIdx]+'</div>'+
+      '<div style="display:flex;flex-wrap:wrap;gap:16px">'+
       tile('Obras hoy',obrasHoy.length,'#1A1A1A')+
       tile('Obras mañana',obrasMan.length,obrasMan.length?'#D97706':'#1A1A1A')+
       tile('Ventas del mes','$'+Math.round(totMes).toLocaleString('es-AR'),'#2E7D32')+
