@@ -130,6 +130,13 @@ html[data-theme="dark"] .btn-tema{border-color:#2A5580;color:#8BAECB;background:
 .home-btn-icon-wrap svg{width:22px;height:22px;stroke:#D85A30;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .home-btn-title{font-size:14px;font-weight:700;color:#1A1A1A;margin-bottom:5px}
 .home-btn-desc{font-size:11px;color:#1A1A1A;line-height:1.5;font-weight:500}
+.home-btn[data-cat]::before{background:var(--cat,#D85A30)!important}
+.home-btn[data-cat]:hover{border-color:var(--cat,#D85A30)!important}
+.home-btn[data-cat] .home-btn-icon-wrap svg{stroke:var(--cat,#D85A30)!important}
+.home-btn-badge{position:absolute;top:12px;right:12px;font-size:10px;font-weight:800;padding:3px 8px;border-radius:20px;color:#fff;letter-spacing:.02em}
+.home-sec{width:100%;max-width:820px;margin:0 auto 24px}
+.home-sec-title{font-size:12.5px;font-weight:800;color:#555;text-transform:uppercase;letter-spacing:.06em;margin:0 2px 11px;display:flex;align-items:center}
+html[data-theme="dark"] .home-sec-title{color:#C8D4E0!important}
 
 /* ===== INNER ===== */
 .inner{display:none;flex-direction:column;min-height:100vh}
@@ -2230,10 +2237,59 @@ function confirmarPassAdmin(){
   document.getElementById('home').style.display='flex';
   aplicarRolBotones(rol);
 }
+var HOME_CATS=[
+  {t:'Ventas',c:'#D85A30',ids:['ventas','presupuestos','recibos','garantia','contrato','vendedores']},
+  {t:'Administración',c:'#2563EB',ids:['admin','nominas','proveedores']},
+  {t:'Producción',c:'#16A34A',ids:['materiales','stock','insumos','produccion']},
+  {t:'Precios',c:'#7C3AED',ids:['precios','precios-portones']},
+  {t:'Marketing y análisis',c:'#DB2777',ids:['analisis','marketing']},
+  {t:'Operaciones y herramientas',c:'#0891B2',ids:['visitas','reparaciones','fletes','asistente']}
+];
+var _homeBtns=null,_homeGridOrig=null;
+function _panelIdOf(b){var oc=b.getAttribute('onclick')||'';var m=oc.match(/openPanel\('([^']+)'\)/);return m?m[1]:'';}
+function _hexA(h,a){h=h.replace('#','');var r=parseInt(h.substr(0,2),16),g=parseInt(h.substr(2,2),16),b=parseInt(h.substr(4,2),16);return 'rgba('+r+','+g+','+b+','+a+')';}
+function _homeBadge(id){
+  try{
+    if(id==='proveedores'){var d=(state.proveedores||[]).reduce(function(s,p){return s+Math.max(0,_provSaldo(p.id));},0);return d>0?{txt:'Debe '+_provFmt(d),c:'#C62828'}:null;}
+    if(id==='ventas'){var h=new Date();h.setDate(h.getDate()+1);var ds=h.getFullYear()+'-'+String(h.getMonth()+1).padStart(2,'0')+'-'+String(h.getDate()).padStart(2,'0');var n=(state.ventas||[]).filter(function(v){return (v.fecha||'')===ds;}).length;return n>0?{txt:n+' mañana',c:'#D85A30'}:null;}
+  }catch(e){}
+  return null;
+}
+function construirHome(rol){
+  if(!_homeGridOrig){_homeGridOrig=document.querySelector('#home .home-grid');}
+  var grid=_homeGridOrig;
+  if(!grid)return;
+  if(!_homeBtns){_homeBtns=Array.prototype.slice.call(grid.querySelectorAll('.home-btn'));}
+  var host=document.getElementById('home-secciones');
+  if(!host){host=document.createElement('div');host.id='home-secciones';host.style.width='100%';grid.parentNode.insertBefore(host,grid);grid.style.display='none';}
+  host.innerHTML='';
+  var usados={};
+  HOME_CATS.forEach(function(cat){
+    var btns=_homeBtns.filter(function(b){return cat.ids.indexOf(_panelIdOf(b))>=0 && b.classList.contains('rol-'+rol);});
+    cat.ids.forEach(function(i){usados[i]=1;});
+    if(!btns.length)return;
+    var sec=document.createElement('div');sec.className='home-sec';
+    var h=document.createElement('div');h.className='home-sec-title';h.innerHTML='<span style="width:9px;height:9px;border-radius:2px;background:'+cat.c+';display:inline-block;margin-right:9px"></span>'+cat.t;
+    sec.appendChild(h);
+    var sg=document.createElement('div');sg.className='home-grid';
+    btns.forEach(function(b){
+      b.style.display='';b.setAttribute('data-cat','1');b.style.setProperty('--cat',cat.c);
+      var w=b.querySelector('.home-btn-icon-wrap');if(w)w.style.background=_hexA(cat.c,0.12);
+      var old=b.querySelector('.home-btn-badge');if(old)old.remove();
+      var bd=_homeBadge(_panelIdOf(b));if(bd){var sp=document.createElement('span');sp.className='home-btn-badge';sp.style.background=bd.c;sp.textContent=bd.txt;b.appendChild(sp);}
+      sg.appendChild(b);
+    });
+    sec.appendChild(sg);host.appendChild(sec);
+  });
+  // Botones sin categoría (por si se agrega uno nuevo)
+  var rest=_homeBtns.filter(function(b){return !usados[_panelIdOf(b)] && b.classList.contains('rol-'+rol);});
+  if(rest.length){var sec2=document.createElement('div');sec2.className='home-sec';var sg2=document.createElement('div');sg2.className='home-grid';rest.forEach(function(b){b.style.display='';sg2.appendChild(b);});sec2.appendChild(sg2);host.appendChild(sec2);}
+}
 function aplicarRolBotones(rol){
   document.querySelectorAll('.home-btn').forEach(function(b){
     b.style.display=b.classList.contains('rol-'+rol)?'':'none';
   });
+  construirHome(rol);
   var ab=document.getElementById('home-asis-bar');
   if(ab)ab.style.display=(rol==='admin')?'':'none';
   var sl=document.getElementById('home-asis-saludo');
