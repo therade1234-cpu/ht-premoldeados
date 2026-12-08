@@ -2332,8 +2332,10 @@ function renderResumenDia(rol){
     var misMan=obrasMan.filter(function(v){return (v.vendedor||'')===mi;});
     var _frases=['Cada obra bien hecha es un cliente que te recomienda. 💪','Hoy es un buen día para cerrar esa venta. 🚀','La constancia vence al talento. ¡A darle! 🔥','El mejor vendedor no vende, ayuda a decidir. 🤝','Un paso a la vez, pero sin parar. 🧱','La actitud lo es todo. ¡Arrancá con todo! ⚡','Lo que hacés hoy te acerca a tu meta de fin de mes. 🎯','Clientes contentos, obras perfectas. ¡Vamos! 🏗️','No hay suerte, hay laburo bien hecho. 👷','Sonreí, atendé bien y las ventas llegan solas. 😄'];
     var _hoyIdx=(Math.floor(hoy.getTime()/864e5))%_frases.length;
+    var _frase=_frases[_hoyIdx];
+    if((mi||'').trim().toLowerCase()==='carolina'){_frase+=' Te deseo un día de éxito. ❤️';}
     var h='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><div style="font-weight:800;color:var(--or-d);font-size:15px">¡Hola '+mi+'! 👋</div><span onclick="cambiarMiVendedor()" style="font-size:11px;color:#888;cursor:pointer">cambiar</span></div>';
-    h+='<div style="font-size:13px;font-style:italic;color:#555;margin-bottom:12px">'+_frases[_hoyIdx]+'</div>';
+    h+='<div style="font-size:13px;font-style:italic;color:#555;margin-bottom:12px">'+_frase+'</div>';
     if(misMan.length){h+='<div style="background:#FFF3CD;border:1px solid #F0D98A;border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:13px;color:#7A5C00"><b>⚠️ Mañana tenés '+misMan.length+' obra'+(misMan.length>1?'s':'')+'.</b> No te olvides de hacer el repaso hoy.'+lista(misMan)+'</div>';}
     h+= misHoy.length? ('<div style="font-weight:700;font-size:13px;color:#1A1A1A">Tus obras de hoy ('+misHoy.length+'):</div>'+lista(misHoy)) : '<div style="font-size:13px;color:#555">Hoy no tenés obras agendadas. 😌</div>';
     out=card(h);
