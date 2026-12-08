@@ -2356,7 +2356,7 @@ function renderResumenDia(rol){
     var _fProf=['Van por buen camino. El crecimiento se construye día a día.','Los días difíciles también son parte del proceso del éxito.','La constancia de hoy es el resultado de mañana. Sigan así.','Cada decisión suma: el negocio avanza gracias a su trabajo.','Los buenos resultados son fruto de la disciplina sostenida.','Paso firme y visión clara: así se construye algo grande.','Lo que están haciendo hoy marca la diferencia a largo plazo.','Un negocio sólido se forja con paciencia y compromiso. Vamos bien.'];
     var _profIdx=(Math.floor(hoy.getTime()/864e5))%_fProf.length;
     var inner='<div style="font-weight:800;color:var(--or-d);margin-bottom:4px;font-size:15px">Resumen de hoy</div>'+
-      '<div style="font-size:12.5px;color:#666;font-style:italic;border-left:3px solid var(--or-l);padding-left:10px;margin-bottom:14px">'+_fProf[_profIdx]+'</div>'+
+      '<div style="font-size:14.5px;color:#444;font-style:italic;border-left:3px solid var(--or-l);padding-left:12px;margin-bottom:16px;line-height:1.4">'+_fProf[_profIdx]+'</div>'+
       '<div style="display:flex;flex-wrap:wrap;gap:16px">'+
       tile('Obras hoy',obrasHoy.length,'#1A1A1A')+
       tile('Obras mañana',obrasMan.length,obrasMan.length?'#D97706':'#1A1A1A')+
