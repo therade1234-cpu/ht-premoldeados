@@ -2339,6 +2339,13 @@ function renderResumenDia(rol){
     h+='<div style="font-size:13px;font-style:italic;color:#555;margin-bottom:12px">'+_frase+'</div>';
     if(misMan.length){h+='<div style="background:#FFF3CD;border:1px solid #F0D98A;border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:13px;color:#7A5C00"><b>⚠️ Mañana tenés '+misMan.length+' obra'+(misMan.length>1?'s':'')+'.</b> No te olvides de hacer el repaso hoy.'+lista(misMan)+'</div>';}
     h+= misHoy.length? ('<div style="font-weight:700;font-size:13px;color:#1A1A1A">Tus obras de hoy ('+misHoy.length+'):</div>'+lista(misHoy)) : '<div style="font-size:13px;color:#555">Hoy no tenés obras agendadas. 😌</div>';
+    var metas=_lget('ht-metas-'+mi,'');
+    h+='<div style="margin-top:14px;border-top:1px solid var(--or-l);padding-top:12px">'+
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><div style="font-weight:700;font-size:13px;color:var(--or-d)">🎯 Mis metas</div><span onclick="editarMetas()" style="font-size:11px;color:#888;cursor:pointer">editar</span></div>'+
+      '<div id="metas-view" style="'+(metas?'':'display:none;')+'font-size:13px;color:#1A1A1A;white-space:pre-wrap;line-height:1.5">'+(metas?metas.replace(/&/g,'&amp;').replace(/</g,'&lt;'):'')+'</div>'+
+      '<div id="metas-empty" style="'+(metas?'display:none;':'')+'font-size:13px;color:#999;font-style:italic">Tocá "editar" para anotar tus metas y tenerlas siempre a mano.</div>'+
+      '<div id="metas-edit" style="display:none"><textarea id="metas-txt" rows="4" style="width:100%;padding:10px;border:1.5px solid #CCC;border-radius:8px;font-family:inherit;font-size:13px;resize:vertical" placeholder="Ej:&#10;• Vender 300 m este mes&#10;• 2 ventas por semana&#10;• Seguir a los presupuestos pendientes"></textarea><div style="display:flex;gap:8px;margin-top:8px"><button class="btn-primary" onclick="guardarMetas()" style="padding:8px 16px">Guardar</button><button onclick="cancelarMetas()" style="padding:8px 16px;border:1.5px solid #DDD;background:#fff;border-radius:8px;cursor:pointer;font-family:inherit">Cancelar</button></div></div>'+
+      '</div>';
     out=card(h);
   } else {
     var mesV=(state.ventas||[]).filter(function(v){var d=parseFecha(v.fechaVenta||v.fecha);return d&&!isNaN(d)&&d.getMonth()===hoy.getMonth()&&d.getFullYear()===hoy.getFullYear();});
@@ -2363,6 +2370,9 @@ function renderResumenDia(rol){
 }
 function setMiVendedor(){var s=document.getElementById('mivend-sel');if(s&&s.value){_lset('ht-mivendedor',s.value);renderResumenDia(rolActual);}}
 function cambiarMiVendedor(){_lset('ht-mivendedor','');renderResumenDia(rolActual);}
+function editarMetas(){var v=document.getElementById('metas-view'),e=document.getElementById('metas-empty'),ed=document.getElementById('metas-edit'),t=document.getElementById('metas-txt');if(!ed)return;if(v)v.style.display='none';if(e)e.style.display='none';ed.style.display='';if(t){t.value=_lget('ht-metas-'+_lget('ht-mivendedor',''),'');t.focus();}}
+function guardarMetas(){var t=document.getElementById('metas-txt');_lset('ht-metas-'+_lget('ht-mivendedor',''),t?t.value.trim():'');renderResumenDia(rolActual);}
+function cancelarMetas(){renderResumenDia(rolActual);}
 function aplicarRolBotones(rol){
   document.querySelectorAll('.home-btn').forEach(function(b){
     b.style.display=b.classList.contains('rol-'+rol)?'':'none';
