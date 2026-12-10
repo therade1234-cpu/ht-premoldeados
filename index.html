@@ -785,6 +785,15 @@ html[data-theme="dark"] .stk-pill.out{background:#3a1a18}
       <div class="form-group" style="margin:0"><label class="form-label">Año</label><select id="com-anio" onchange="comSelAnio(this.value)"></select></div>
       <div class="form-group" style="margin:0"><label class="form-label">Comisión %</label><input type="text" id="com-rate" style="width:90px" onchange="setComRate(this.value)" /></div>
     </div>
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title">Agregar obra</div>
+      <div style="display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px">
+        <div class="form-group" style="margin-bottom:8px"><label class="form-label">Metros vendidos</label><input type="text" id="com-n-med" placeholder="Ej: 40 x 2" /></div>
+        <div class="form-group" style="margin-bottom:8px"><label class="form-label">Valor de la obra ($)</label><input type="text" id="com-n-valor" placeholder="0" /></div>
+        <div class="form-group" style="margin-bottom:8px"><label class="form-label">Fecha de venta</label><input type="date" id="com-n-fecha" /></div>
+      </div>
+      <button class="btn-primary" style="width:100%" onclick="comAgregar()">Agregar a la lista</button>
+    </div>
     <div id="com-tabla"></div>
   </div>
 </div>
@@ -1676,7 +1685,7 @@ const OC=['#D85A30','#E8744A','#993C1D','#F0997B','#BA7517','#5DCAA5','#7F77DD']
 const CAT_LABEL={obras:'Obras',senas:'Señas',publicidad:'Publicidad',sueldos:'Sueldos',fabrica:'Fábrica',materiales:'Materiales',vales:'Vales',fletes:'Fletes',ferreteria:'Ferretería',nafta:'Nafta',gastos_calle:'Gastos de calle',sueldos_oficina:'Sueldos oficina',pago_chicos_obra:'Pago semanal chicos de obra',nominas:'Nóminas',otro:'Otro'};
 
 // ---- PERSISTENCIA EN TIEMPO REAL (Vercel Edge Config) ----
-let state={ movimientos:[], ventas:[], vendedores:[], visitas:[], reparaciones:[], campanias:[], mktMedia:[], stock:[], produccion:[], fletesZonas:[], proveedores:[], comprasProv:[], _deleted:[] };
+let state={ movimientos:[], ventas:[], vendedores:[], visitas:[], reparaciones:[], campanias:[], mktMedia:[], stock:[], produccion:[], fletesZonas:[], proveedores:[], comprasProv:[], comisiones:[], _deleted:[] };
 let _panelActivo = null;
 let _saving = false;
 let _lastSave = 0;
@@ -1767,7 +1776,8 @@ function applyData(data){
   state.mktMedia=mergeArr(data.mktMedia, state.mktMedia, del);
   state.proveedores=mergeArr(data.proveedores, state.proveedores, del);
   state.comprasProv=mergeArr(data.comprasProv, state.comprasProv, del);
-  ensureIds(state.ventas);ensureIds(state.movimientos);ensureIds(state.visitas);ensureIds(state.reparaciones);ensureIds(state.campanias);ensureIds(state.mktMedia);ensureIds(state.stock);ensureIds(state.produccion);ensureIds(state.proveedores);ensureIds(state.comprasProv);
+  state.comisiones=mergeArr(data.comisiones, state.comisiones, del);
+  ensureIds(state.ventas);ensureIds(state.movimientos);ensureIds(state.visitas);ensureIds(state.reparaciones);ensureIds(state.campanias);ensureIds(state.mktMedia);ensureIds(state.stock);ensureIds(state.produccion);ensureIds(state.proveedores);ensureIds(state.comprasProv);ensureIds(state.comisiones);
   if(Array.isArray(data.vendedores))state.vendedores=data.vendedores;
   if(Array.isArray(data.fletesZonas))state.fletesZonas=data.fletesZonas;
   if(fleteEnsureSeed()){ setTimeout(function(){ if(!_saving) saveState(); },300); }
@@ -1806,7 +1816,7 @@ async function saveState(){
   _pendingSave = false;
   let _ok=false, _reSave=false;
   try {
-    ensureIds(state.ventas);ensureIds(state.movimientos);ensureIds(state.visitas);ensureIds(state.reparaciones);ensureIds(state.campanias);ensureIds(state.mktMedia);ensureIds(state.stock);ensureIds(state.produccion);ensureIds(state.proveedores);ensureIds(state.comprasProv);
+    ensureIds(state.ventas);ensureIds(state.movimientos);ensureIds(state.visitas);ensureIds(state.reparaciones);ensureIds(state.campanias);ensureIds(state.mktMedia);ensureIds(state.stock);ensureIds(state.produccion);ensureIds(state.proveedores);ensureIds(state.comprasProv);ensureIds(state.comisiones);
     // 1) Traer lo último del servidor y COMBINARLO (no pisar cambios de otros dispositivos)
     try {
       const rg = await fetch('/api/data', { cache:'no-store' });
@@ -1824,13 +1834,14 @@ async function saveState(){
         state.mktMedia = mergeArr(remote.mktMedia, state.mktMedia, state._deleted);
         state.proveedores = mergeArr(remote.proveedores, state.proveedores, state._deleted);
         state.comprasProv = mergeArr(remote.comprasProv, state.comprasProv, state._deleted);
+        state.comisiones = mergeArr(remote.comisiones, state.comisiones, state._deleted);
       }
     } catch(e){}
     // 2) Escribir el resultado combinado
     const r = await fetch('/api/data', {
       method:'POST',
       headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ movimientos: state.movimientos, ventas: state.ventas, vendedores: state.vendedores, fletesZonas: state.fletesZonas, nomPlanilla: (_nomDirty ? nomPlanilla : undefined), visitas: state.visitas, reparaciones: state.reparaciones, campanias: state.campanias, mktMedia: state.mktMedia, stock: state.stock, produccion: state.produccion, proveedores: state.proveedores, comprasProv: state.comprasProv, _deleted: state._deleted })
+      body: JSON.stringify({ movimientos: state.movimientos, ventas: state.ventas, vendedores: state.vendedores, fletesZonas: state.fletesZonas, nomPlanilla: (_nomDirty ? nomPlanilla : undefined), visitas: state.visitas, reparaciones: state.reparaciones, campanias: state.campanias, mktMedia: state.mktMedia, stock: state.stock, produccion: state.produccion, proveedores: state.proveedores, comprasProv: state.comprasProv, comisiones: state.comisiones, _deleted: state._deleted })
     });
     const result = await r.json();
     if(!result.ok) {
@@ -2295,13 +2306,25 @@ function setComRate(val){_lset('ht-comrate-'+_comSel.v,(val||'').toString().repl
 function comSelVend(k){_comSel.v=k;renderComisiones();}
 function comSelMes(m){_comSel.m=+m;renderComisiones();}
 function comSelAnio(y){_comSel.y=+y;renderComisiones();}
-function _comVentas(){
-  var kw=_comSel.v;
-  return (state.ventas||[]).filter(function(v){
-    if((v.vendedor||'').toLowerCase().indexOf(kw)===-1)return false;
-    var d=parseFecha(v.fechaVenta||v.fecha);
-    return d&&!isNaN(d)&&d.getMonth()===_comSel.m&&d.getFullYear()===_comSel.y;
-  });
+function _comMetros(med){var m=(med||'').toString().replace(',','.').match(/[0-9]+(\.[0-9]+)?/);return m?parseFloat(m[0]):0;}
+function _comItems(){
+  return (state.comisiones||[]).filter(function(c){return c.vend===_comSel.v&&(+c.mes)===_comSel.m&&(+c.anio)===_comSel.y;})
+    .sort(function(a,b){return parseFecha(a.fecha)-parseFecha(b.fecha);});
+}
+function comAgregar(){
+  var med=(document.getElementById('com-n-med').value||'').trim();
+  var valor=parseMonto(document.getElementById('com-n-valor').value);
+  var fecha=document.getElementById('com-n-fecha').value||'';
+  if(!med&&!valor){alert('Cargá al menos los metros y el valor de la obra.');return;}
+  state.comisiones=state.comisiones||[];
+  state.comisiones.push(touch({vend:_comSel.v,mes:_comSel.m,anio:_comSel.y,med:med,valor:valor,fecha:fecha}));
+  document.getElementById('com-n-med').value='';document.getElementById('com-n-valor').value='';document.getElementById('com-n-fecha').value='';
+  saveState();renderComisiones();
+}
+async function comEliminar(id){
+  if(!(await showConfirm('Eliminar obra','¿Quitar esta obra de la lista de comisiones?')))return;
+  state.comisiones=(state.comisiones||[]).filter(function(c){return c.id!==id;});
+  tombstone(id);saveState();renderComisiones();
 }
 function renderComisiones(){
   var tabsEl=document.getElementById('com-tabs'); if(!tabsEl)return;
@@ -2309,15 +2332,14 @@ function renderComisiones(){
   var mesEl=document.getElementById('com-mes'); if(mesEl)mesEl.innerHTML=_COM_MESES.map(function(m,i){return '<option value="'+i+'"'+(i===_comSel.m?' selected':'')+'>'+m.charAt(0)+m.slice(1).toLowerCase()+'</option>';}).join('');
   var anioEl=document.getElementById('com-anio'); if(anioEl){var cy=(new Date()).getFullYear(),ys='';for(var y=cy+1;y>=cy-4;y--){ys+='<option value="'+y+'"'+(y===_comSel.y?' selected':'')+'>'+y+'</option>';}anioEl.innerHTML=ys;}
   var rt=document.getElementById('com-rate'); if(rt)rt.value=_comRate();
-  var vs=_comVentas().sort(function(a,b){return _asisFechaVenta(a)-_asisFechaVenta(b);});
+  var vs=_comItems();
   var totMt=0,totVal=0;
-  var rows=vs.map(function(v){
-    var med=(v.metros||'?')+(v.altura?' x '+v.altura:'');
-    var val=_asisTotal(v); totVal+=val; totMt+=(+v.metros||0);
-    var d=_asisFechaVenta(v); var fv=isNaN(d)?'':(String(d.getDate()).padStart(2,'0')+'-'+String(d.getMonth()+1).padStart(2,'0'));
-    return '<tr style="background:#CFF7C4"><td style="padding:8px 10px;font-weight:700;color:#1A6B1A;border:1px solid #fff">COMISIÓN</td><td style="padding:8px 10px;border:1px solid #fff">'+med+'</td><td style="padding:8px 10px;text-align:right;border:1px solid #fff">'+fmt(val)+'</td><td style="padding:8px 10px;text-align:center;border:1px solid #fff">'+fv+'</td></tr>';
+  var rows=vs.map(function(c){
+    var val=(+c.valor||0); totVal+=val; totMt+=_comMetros(c.med);
+    var d=parseFecha(c.fecha); var fv=(!c.fecha||isNaN(d))?'':(String(d.getDate()).padStart(2,'0')+'-'+String(d.getMonth()+1).padStart(2,'0'));
+    return '<tr style="background:#CFF7C4"><td style="padding:8px 10px;font-weight:700;color:#1A6B1A;border:1px solid #fff">COMISIÓN</td><td style="padding:8px 10px;border:1px solid #fff">'+(c.med||'')+'</td><td style="padding:8px 10px;text-align:right;border:1px solid #fff">'+fmt(val)+'</td><td style="padding:8px 10px;text-align:center;border:1px solid #fff">'+fv+'<span onclick="comEliminar(\''+c.id+'\')" title="Eliminar" style="margin-left:10px;color:#C62828;cursor:pointer;font-weight:900">✕</span></td></tr>';
   }).join('');
-  if(!vs.length)rows='<tr><td colspan="4" style="padding:18px;text-align:center;color:#999">Sin ventas de '+_comNombre(_comSel.v)+' en '+_COM_MESES[_comSel.m].toLowerCase()+' '+_comSel.y+'.</td></tr>';
+  if(!vs.length)rows='<tr><td colspan="4" style="padding:18px;text-align:center;color:#999">Todavía no cargaste obras de '+_comNombre(_comSel.v)+' en '+_COM_MESES[_comSel.m].toLowerCase()+' '+_comSel.y+'.</td></tr>';
   var rate=parseFloat((_comRate()||'0').replace(',','.'))||0;
   var comision=Math.round(totVal*rate/100);
   var el=document.getElementById('com-tabla');
