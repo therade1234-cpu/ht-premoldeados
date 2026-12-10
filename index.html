@@ -783,8 +783,8 @@ html[data-theme="dark"] .stk-pill.out{background:#3a1a18}
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px">
       <div class="form-group" style="margin:0"><label class="form-label">Mes</label><select id="com-mes" onchange="comSelMes(this.value)"></select></div>
       <div class="form-group" style="margin:0"><label class="form-label">Año</label><select id="com-anio" onchange="comSelAnio(this.value)"></select></div>
-      <div class="form-group" style="margin:0"><label class="form-label">Comisión %</label><input type="text" id="com-rate" style="width:90px" onchange="setComRate(this.value)" /></div>
     </div>
+    <div style="font-size:12px;color:#666;background:#F4F4F4;border-radius:8px;padding:8px 12px;margin-bottom:14px">La comisión se calcula sola según lo facturado: desde $12M → 2% · $17M → 3% · $22M → 4% · $27M → 5% · $32M → 6%. Menos de $12M no comisiona.</div>
     <div class="card" style="margin-bottom:16px">
       <div class="card-title">Agregar obra</div>
       <div style="display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px">
@@ -2302,8 +2302,14 @@ var COM_VEND=[{k:'carolina',n:'Carolina'},{k:'ivan',n:'Iván'},{k:'carla',n:'Car
 var _COM_MESES=['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'];
 var _comSel={v:'carolina',m:(new Date()).getMonth(),y:(new Date()).getFullYear()};
 function _comNombre(k){for(var i=0;i<COM_VEND.length;i++){if(COM_VEND[i].k===k)return COM_VEND[i].n;}return k;}
-function _comRate(){return _lget('ht-comrate-'+_comSel.v,'3');}
-function setComRate(val){_lset('ht-comrate-'+_comSel.v,(val||'').toString().replace(',','.').replace(/[^0-9.]/g,''));renderComisiones();}
+function _comTasa(total){
+  if(total>=32000000)return 6;
+  if(total>=27000000)return 5;
+  if(total>=22000000)return 4;
+  if(total>=17000000)return 3;
+  if(total>=12000000)return 2;
+  return 0;
+}
 function comSelVend(k){_comSel.v=k;renderComisiones();}
 function comSelMes(m){_comSel.m=+m;renderComisiones();}
 function comSelAnio(y){_comSel.y=+y;renderComisiones();}
@@ -2330,7 +2336,7 @@ function renderComResumen(){
   var rows=COM_VEND.map(function(x){
     var its=(state.comisiones||[]).filter(function(c){return c.vend===x.k&&(+c.mes)===_comSel.m&&(+c.anio)===_comSel.y;});
     var mt=0,tot=0; its.forEach(function(c){mt+=_comMetros(c.med);tot+=(+c.valor||0);});
-    var rate=parseFloat((_lget('ht-comrate-'+x.k,'3')||'0').replace(',','.'))||0;
+    var rate=_comTasa(tot);
     var cob=Math.round(tot*rate/100);
     var pag=parseFloat((_lget(_comPagoKey(x.k),'')||'0').replace(',','.'))||0;
     var res=cob-pag;
@@ -2379,7 +2385,6 @@ function renderComisiones(){
   tabsEl.innerHTML=COM_VEND.map(function(x){var on=x.k===_comSel.v;return '<button onclick="comSelVend(\''+x.k+'\')" style="padding:8px 16px;border-radius:999px;border:1.5px solid '+(on?'var(--or)':'#DDD')+';background:'+(on?'var(--or)':'#fff')+';color:'+(on?'#fff':'#444')+';font-weight:700;cursor:pointer;font-family:inherit;font-size:13px">'+x.n+'</button>';}).join('');
   var mesEl=document.getElementById('com-mes'); if(mesEl)mesEl.innerHTML=_COM_MESES.map(function(m,i){return '<option value="'+i+'"'+(i===_comSel.m?' selected':'')+'>'+m.charAt(0)+m.slice(1).toLowerCase()+'</option>';}).join('');
   var anioEl=document.getElementById('com-anio'); if(anioEl){var cy=(new Date()).getFullYear(),ys='';for(var y=cy+1;y>=cy-4;y--){ys+='<option value="'+y+'"'+(y===_comSel.y?' selected':'')+'>'+y+'</option>';}anioEl.innerHTML=ys;}
-  var rt=document.getElementById('com-rate'); if(rt)rt.value=_comRate();
   var vs=_comItems();
   var totMt=0,totVal=0;
   var rows=vs.map(function(c){
@@ -2388,8 +2393,9 @@ function renderComisiones(){
     return '<tr style="background:#CFF7C4"><td style="padding:8px 10px;font-weight:700;color:#1A6B1A;border:1px solid #fff">COMISIÓN</td><td style="padding:8px 10px;border:1px solid #fff">'+(c.med||'')+'</td><td style="padding:8px 10px;text-align:right;border:1px solid #fff">'+fmt(val)+'</td><td style="padding:8px 10px;text-align:center;border:1px solid #fff">'+fv+'<span onclick="comEliminar(\''+c.id+'\')" title="Eliminar" style="margin-left:10px;color:#C62828;cursor:pointer;font-weight:900">✕</span></td></tr>';
   }).join('');
   if(!vs.length)rows='<tr><td colspan="4" style="padding:18px;text-align:center;color:#999">Todavía no cargaste obras de '+_comNombre(_comSel.v)+' en '+_COM_MESES[_comSel.m].toLowerCase()+' '+_comSel.y+'.</td></tr>';
-  var rate=parseFloat((_comRate()||'0').replace(',','.'))||0;
+  var rate=_comTasa(totVal);
   var comision=Math.round(totVal*rate/100);
+  var _falta=rate===0?(12000000-totVal):0;
   var el=document.getElementById('com-tabla');
   el.innerHTML=
     '<div style="border:1px solid #DDD;border-radius:10px;overflow:hidden">'+
@@ -2402,7 +2408,7 @@ function renderComisiones(){
         '<thead><tr style="background:#5A5B5D;color:#fff;font-weight:700"><th style="padding:9px 10px;text-align:left;border:1px solid #fff">DETALLE</th><th style="padding:9px 10px;text-align:left;border:1px solid #fff">METROS VENDIDOS</th><th style="padding:9px 10px;text-align:right;border:1px solid #fff">VALOR DE LA OBRA</th><th style="padding:9px 10px;text-align:center;border:1px solid #fff">FECHA DE VENTA</th></tr></thead>'+
         '<tbody>'+rows+'</tbody>'+
         '<tfoot><tr style="background:#E8E8E8;font-weight:800"><td style="padding:10px;border:1px solid #fff">TOTAL</td><td style="padding:10px;border:1px solid #fff">'+totMt+' mts</td><td style="padding:10px;text-align:right;border:1px solid #fff">'+fmt(totVal)+'</td><td style="padding:10px;text-align:center;border:1px solid #fff">'+rate+'%</td></tr>'+
-        '<tr style="background:#1A6B1A;color:#fff;font-weight:900;font-size:15px"><td colspan="3" style="padding:12px;border:1px solid #fff;text-align:right">COMISIÓN A COBRAR ('+rate+'%)</td><td style="padding:12px;border:1px solid #fff;text-align:center">'+fmt(comision)+'</td></tr></tfoot>'+
+        '<tr style="background:'+(rate===0?'#8A8A8A':'#1A6B1A')+';color:#fff;font-weight:900;font-size:15px"><td colspan="3" style="padding:12px;border:1px solid #fff;text-align:right">'+(rate===0?('NO COMISIONA · faltan '+fmt(_falta)+' para el 2%'):('COMISIÓN A COBRAR ('+rate+'%)'))+'</td><td style="padding:12px;border:1px solid #fff;text-align:center">'+fmt(comision)+'</td></tr></tfoot>'+
       '</table>'+
     '</div>';
   renderComResumen();
