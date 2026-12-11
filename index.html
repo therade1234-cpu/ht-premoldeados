@@ -2387,8 +2387,10 @@ function renderComResumen(){
 }
 async function comEliminar(id){
   if(!(await showConfirm('Eliminar obra','¿Quitar esta obra de la lista de comisiones?')))return;
+  var it=(state.comisiones||[]).find(function(c){return c.id===id;});
+  if(it)tombstone(it);
   state.comisiones=(state.comisiones||[]).filter(function(c){return c.id!==id;});
-  tombstone(id);saveState();renderComisiones();
+  saveState();renderComisiones();
 }
 function renderComisiones(){
   var tabsEl=document.getElementById('com-tabs'); if(!tabsEl)return;
