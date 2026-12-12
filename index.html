@@ -5421,7 +5421,63 @@ function mostrarDetallesDia(fechaStr){
         <button onclick="editarObra('${fechaStr}',${i})" style="flex:1;padding:8px;border:1.5px solid #2563EB;border-radius:8px;background:#fff;color:#2563EB;font-size:12px;font-weight:700;cursor:pointer">✏️ Editar</button>
         <button onclick="borrarObra('${fechaStr}',${i})" style="flex:1;padding:8px;border:1.5px solid #C62828;border-radius:8px;background:#fff;color:#C62828;font-size:12px;font-weight:700;cursor:pointer">🗑 Borrar</button>
       </div>
+      <button onclick="copiarRepaso('${fechaStr}',${i})" style="width:100%;margin-top:8px;padding:11px;border:none;border-radius:8px;background:#25D366;color:#fff;font-size:13px;font-weight:700;cursor:pointer">📋 Copiar repaso para WhatsApp</button>
     </div>`).join('')}`;
+}
+function copiarRepaso(fechaStr,idx){
+  const obras=state.ventas.filter(v=>v.fecha===fechaStr);
+  const o=obras[idx];
+  if(!o)return;
+  const L=(k,v)=>(v&&v!=='—'&&v!=='No lleva')?(k+': '+v+'\n'):'';
+  const fl=fechaStr.split('-');
+  let t='*REPASO DE OBRA*\n';
+  t+='📅 '+fl[2]+'/'+fl[1]+'/'+fl[0]+'\n';
+  if(o.vendedor)t+='👤 Vendedor: '+o.vendedor+'\n';
+  t+='\n';
+  t+=L('Cliente',o.cliente);
+  t+=L('Tel',o.tel);
+  t+=L('Localidad',o.localidad);
+  t+=L('Dirección',o.direccion);
+  t+='\n';
+  t+=L('Metros',(o.metros||0)+' m');
+  t+=L('Altura',o.altura);
+  t+=L('Diseño',o.diseno);
+  t+=L('Distribución',o.distribucion);
+  t+=L('Encadenado',o.encadenado);
+  t+=L('Gorros',o.gorros);
+  t+=L('Columnas remo',o.columnas);
+  t+=L('Desmonte',o.desmonte);
+  t+=L('Agua',o.agua);
+  t+=L('Luz',o.luz);
+  if(o.flete)t+='Flete: '+fmt(o.flete)+'\n';
+  if(o.detalle)t+='Detalle: '+o.detalle+'\n';
+  // Materiales
+  try{
+    if(typeof calcMaterialesVenta==='function'){
+      const m=calcMaterialesVenta(o);
+      t+='\n*MATERIALES*\n';
+      t+='Paneles: '+m.paneles+'\n';
+      t+='Pilares: '+m.pilaresQty+' ('+m.pilarTipo+')\n';
+      t+='Placas: '+m.placasTotales+'\n';
+      if(m.terminales)t+='Terminales: '+m.terminales+'\n';
+      if(m.gorritos)t+='Gorritos: '+m.gorritos+'\n';
+    }
+  }catch(e){}
+  t+='\n';
+  if(o.totalObra)t+='TOTAL OBRA: '+fmt(o.totalObra)+'\n';
+  if(o.sena)t+='Seña: '+fmt(o.sena)+'\n';
+  if(o.resta)t+='RESTA A PAGAR: '+fmt(o.resta)+'\n';
+  const done=()=>showToast('✓ Repaso copiado. Pegalo en WhatsApp.','exito');
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(t).then(done).catch(()=>_copiaFallback(t,done));
+  }else _copiaFallback(t,done);
+}
+function _copiaFallback(txt,cb){
+  const ta=document.createElement('textarea');
+  ta.value=txt;ta.style.position='fixed';ta.style.opacity='0';
+  document.body.appendChild(ta);ta.focus();ta.select();
+  try{document.execCommand('copy');if(cb)cb();}catch(e){alert('No se pudo copiar automáticamente. Copialo manualmente:\n\n'+txt);}
+  document.body.removeChild(ta);
 }
 async function borrarObra(fechaStr,idx){
   const obras=state.ventas.filter(v=>v.fecha===fechaStr);
