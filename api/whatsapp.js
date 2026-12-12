@@ -33,6 +33,29 @@ function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padSta
 function fmt(n) { return '$' + Math.round(n || 0).toLocaleString('es-AR'); }
 function fechaCorta(f) { const d = parseFecha(f); return d ? (d.getDate() + '/' + (d.getMonth() + 1)) : f; }
 
+// Comisión por tramos de facturación (regla HT)
+function comTasa(total) {
+  if (total >= 32000000) return 6;
+  if (total >= 27000000) return 5;
+  if (total >= 22000000) return 4;
+  if (total >= 17000000) return 3;
+  if (total >= 12000000) return 2;
+  return 0;
+}
+// Vendedores de comisiones
+const COM_VEND = [{ k: 'carolina', n: 'Carolina' }, { k: 'ivan', n: 'Iván' }, { k: 'carla', n: 'Carla' }, { k: 'karen', n: 'Karen' }, { k: 'luciana', n: 'Luciana' }];
+function vendedorEnTexto(t) {
+  const tt = t.replace(/á/g, 'a').replace(/í/g, 'i');
+  for (const v of COM_VEND) { if (tt.indexOf(v.k.replace(/á/g, 'a').replace(/í/g, 'i')) !== -1) return v; }
+  if (/\bcaro\b/.test(tt)) return { k: 'carolina', n: 'Carolina' };
+  return null;
+}
+// Período que menciona el texto -> {m, y, label}; por defecto el mes actual
+function periodoDe(t, hoy) {
+  for (let i = 0; i < MESES.length; i++) { if (t.indexOf(MESES[i]) !== -1) { let y = hoy.getFullYear(); if (i > hoy.getMonth()) y--; return { m: i, y: y, label: MESES[i] }; } }
+  return { m: hoy.getMonth(), y: hoy.getFullYear(), label: MESES[hoy.getMonth()] };
+}
+
 async function getData() {
   const r = await fetch(DATA_URL, { cache: 'no-store' });
   if (!r.ok) throw new Error('No se pudo leer /api/data');
@@ -40,22 +63,46 @@ async function getData() {
 }
 
 // Arma la respuesta en texto según lo que pregunta el usuario.
+// Normaliza el texto: minúsculas, saca acentos y ñ->n, y unifica sinónimos/typos
+// comunes para que el bot "entienda" aunque escriban informal o con errores.
+function normaliza(s) {
+  let t = (s || '').toLowerCase().trim();
+  t = t.normalize('NFD').replace(/[̀-ͯ]/g, ''); // saca tildes
+  t = t.replace(/ñ/g, 'n');
+  // sinónimos -> palabra canónica que entienden los filtros
+  t = t.replace(/\btrabajos?\b|\binstalacion(es)?\b|\bcolocacion(es)?\b/g, 'obras');
+  t = t.replace(/\bchequeos?\b|\brevisi(on|ones)\b/g, 'repaso');
+  t = t.replace(/\bmanana\b/g, 'manana');
+  t = t.replace(/\bpasado manana\b/g, 'pasado');
+  t = t.replace(/\bfacturacion\b|\bfacturo\b|\bingreso(s)?\b|\brecaud\w*/g, 'facturado');
+  t = t.replace(/\bse vendio\b|\bventa(s)?\b/g, 'vendido');
+  t = t.replace(/\bcomisiones?\b|\bcomisi\w*/g, 'comision');
+  t = t.replace(/\bpublicidad\w*|\bmkt\b|\bpropaganda\b|\banuncios?\b/g, 'publicidad');
+  t = t.replace(/\bdiseno(s)?\b|\bmodelo(s)?\b/g, 'diseno');
+  t = t.replace(/\blocalidad(es)?\b|\bpueblo(s)?\b|\bciudad(es)?\b|\bzona(s)?\b/g, 'localidad');
+  return t.replace(/\s+/g, ' ').trim();
+}
+
 async function responder(texto, nombre) {
-  const t = (texto || '').toLowerCase().trim();
+  const t = normaliza(texto);
   const hola = nombre ? ('Hola ' + nombre + '! ') : '';
 
   // Saludo / presentación
-  if (/^(hola|buenas|buen dia|buen día|buenos dias|buenos días|hey|holis|que tal|qué tal)\b/.test(t) || t === '') {
-    return hola + 'Soy el asistente de HT Premoldeados. Preguntame:\n' +
-      '• *obras de hoy / de mañana*\n• *obras pendientes* / *obras de la semana*\n• *repasos de hoy* (se hacen 1 día antes de la obra)\n• *metros del mes*\n• *cuánto se facturó este mes*\n• *ranking de vendedores*';
+  if (/^(hola|buenas|buen dia|buenos dias|hey|holis|que tal|como va|buenas tardes|buenas noches)\b/.test(t) || t === '' || /^(menu|ayuda|help|opciones|que puedo preguntar|que sabes)/.test(t)) {
+    return hola + 'Soy el asistente de HT Premoldeados. Preguntame lo que quieras, por ejemplo:\n' +
+      '• *obras de hoy / de mañana*\n• *obras pendientes* / *obras de la semana*\n• *repasos de hoy* (se hacen 1 día antes de la obra)\n• *metros del mes* / *cuánto se facturó*\n• *comisión de Carla* / *comisiones del mes*\n• *cuánto vendió Iván*\n• *diseño más vendido* / *localidad más vendida*\n• *gasto en publicidad*\n• *ranking de vendedores*\n\nPodés nombrar un mes (ej: _facturado en noviembre_).';
   }
 
   const d = await getData();
   const ventas = Array.isArray(d.ventas) ? ventas_validas(d.ventas) : [];
+  const movimientos = Array.isArray(d.movimientos) ? d.movimientos.filter(x => x && typeof x === 'object') : [];
+  const comisiones = Array.isArray(d.comisiones) ? d.comisiones.filter(x => x && typeof x === 'object') : [];
   const hoy = new Date();
   const mesActual = hoy.getMonth(), anioActual = hoy.getFullYear();
 
-  const esMes = (v) => { const f = parseFecha(v.fechaVenta || v.fecha); return f && f.getMonth() === mesActual && f.getFullYear() === anioActual; };
+  // Período mencionado (mes) o, por defecto, el mes actual
+  const per = periodoDe(t, hoy);
+  const esMes = (v) => { const f = parseFecha(v.fechaVenta || v.fecha); return f && f.getMonth() === per.m && f.getFullYear() === per.y; };
   const totalObraDe = (v) => (+v.totalObra || (+v.metros || 0) * (+v.precio || 0) || 0);
 
   // --- REPASOS (se hacen UN DÍA ANTES de la obra) ---
@@ -104,11 +151,67 @@ async function responder(texto, nombre) {
     return out.trim();
   }
 
+  // --- COMISIONES ---
+  if (/comisi/.test(t)) {
+    const items = comisiones.filter(c => (+c.mes) === per.m && (+c.anio) === per.y);
+    const vendedor = vendedorEnTexto(t);
+    const calc = (k) => { const its = items.filter(c => c.vend === k); let tot = 0, mt = 0; its.forEach(c => { tot += (+c.valor || 0); mt += ((String(c.med || '').replace(',', '.').match(/[0-9]+(\.[0-9]+)?/) || [0])[0] * 1); }); const rate = comTasa(tot); return { tot, mt, rate, cob: Math.round(tot * rate / 100), n: its.length }; };
+    if (vendedor) {
+      const r = calc(vendedor.k);
+      if (!r.n) return 'De ' + vendedor.n + ' no hay obras cargadas en ' + per.label + '.';
+      if (r.rate === 0) return vendedor.n + ' en ' + per.label + ': ' + fmt(r.tot) + ' en ' + r.n + ' obras. *No comisiona* (faltan ' + fmt(12000000 - r.tot) + ' para llegar al 2%).';
+      return vendedor.n + ' en ' + per.label + ': ' + fmt(r.tot) + ' facturado → comisión *' + r.rate + '%* = *' + fmt(r.cob) + '*.';
+    }
+    let out = '*Comisiones ' + per.label + ':*\n'; let tc = 0;
+    COM_VEND.forEach(v => { const r = calc(v.k); tc += r.cob; out += '• ' + v.n + ': ' + fmt(r.tot) + ' → ' + (r.rate ? r.rate + '% = ' + fmt(r.cob) : 'no comisiona') + '\n'; });
+    out += '*Total a pagar: ' + fmt(tc) + '*';
+    return out.trim();
+  }
+
+  // --- VENTAS DE UN VENDEDOR ---
+  const vendPreg = vendedorEnTexto(t);
+  if (vendPreg && /(vend|factur|cuanto|cuánto|obras|metros|hizo|lleva)/.test(t)) {
+    const vs = ventas.filter(esMes).filter(v => (v.vendedor || '').toLowerCase().indexOf(vendPreg.k) !== -1 || (vendPreg.k === 'carolina' && /caro/.test((v.vendedor || '').toLowerCase())));
+    if (!vs.length) return vendPreg.n + ' no tiene ventas cargadas en ' + per.label + '.';
+    const total = vs.reduce((s, v) => s + totalObraDe(v), 0);
+    const metros = vs.reduce((s, v) => s + (+v.metros || 0), 0);
+    return vendPreg.n + ' en ' + per.label + ': *' + fmt(total) + '* en ' + vs.length + ' obras (' + metros.toFixed(1) + ' m).';
+  }
+
+  // --- DISEÑO MÁS VENDIDO ---
+  if (/(dise|modelo|ladrillo|madera)/.test(t)) {
+    const vs = ventas.filter(esMes); const g = {};
+    vs.forEach(v => { const k = v.diseno || 'Sin diseño'; g[k] = g[k] || { mt: 0, n: 0 }; g[k].mt += (+v.metros || 0); g[k].n++; });
+    const arr = Object.entries(g).sort((a, b) => b[1].mt - a[1].mt);
+    if (!arr.length) return 'No hay ventas en ' + per.label + '.';
+    let out = '*Diseños más vendidos (' + per.label + '):*\n';
+    arr.slice(0, 6).forEach((e, i) => { out += (i + 1) + ') ' + e[0] + ' — ' + e[1].mt.toFixed(1) + ' m (' + e[1].n + ' obras)\n'; });
+    return out.trim();
+  }
+
+  // --- LOCALIDAD MÁS VENDIDA ---
+  if (/(localidad|zona|pueblo|ciudad|donde se vend|dónde se vend)/.test(t)) {
+    const vs = ventas.filter(esMes); const g = {};
+    vs.forEach(v => { const k = v.localidad || 'Sin localidad'; g[k] = g[k] || { mt: 0, n: 0 }; g[k].mt += (+v.metros || 0); g[k].n++; });
+    const arr = Object.entries(g).sort((a, b) => b[1].n - a[1].n);
+    if (!arr.length) return 'No hay ventas en ' + per.label + '.';
+    let out = '*Localidades más vendidas (' + per.label + '):*\n';
+    arr.slice(0, 6).forEach((e, i) => { out += (i + 1) + ') ' + e[0] + ' — ' + e[1].n + ' obras (' + e[1].mt.toFixed(1) + ' m)\n'; });
+    return out.trim();
+  }
+
+  // --- GASTO EN PUBLICIDAD / MARKETING ---
+  if (/(publicidad|marketing|anuncio|propaganda)/.test(t)) {
+    const gs = movimientos.filter(m => { const f = parseFecha(m.fecha); return f && f.getMonth() === per.m && f.getFullYear() === per.y && (m.cat === 'publicidad' || /public/.test(m.cat || '')); });
+    const total = gs.reduce((s, m) => s + (+m.monto || 0), 0);
+    return 'Gasto en publicidad en ' + per.label + ': *' + fmt(total) + '* (' + gs.length + ' movimientos).';
+  }
+
   // --- METROS VENDIDOS DEL MES ---
   if (/(metros|mts)/.test(t)) {
     const vs = ventas.filter(esMes);
     const metros = vs.reduce((s, v) => s + (+v.metros || 0), 0);
-    return 'Metros vendidos en ' + MESES[mesActual] + ': *' + metros.toFixed(1) + ' m* (' + vs.length + ' obras).';
+    return 'Metros vendidos en ' + per.label + ': *' + metros.toFixed(1) + ' m* (' + vs.length + ' obras).';
   }
 
   // --- FACTURADO / VENDIDO DEL MES ---
@@ -116,7 +219,7 @@ async function responder(texto, nombre) {
     const vs = ventas.filter(esMes);
     const total = vs.reduce((s, v) => s + totalObraDe(v), 0);
     const metros = vs.reduce((s, v) => s + (+v.metros || 0), 0);
-    return 'En ' + MESES[mesActual] + ': *' + fmt(total) + '* en ' + vs.length + ' obras (' + metros.toFixed(1) + ' m).';
+    return 'En ' + per.label + ': *' + fmt(total) + '* en ' + vs.length + ' obras (' + metros.toFixed(1) + ' m).';
   }
 
   // --- RANKING DE VENDEDORES ---
@@ -126,19 +229,20 @@ async function responder(texto, nombre) {
     vs.forEach(v => { const n = v.vendedor || 'Sin asignar'; porVend[n] = porVend[n] || { total: 0, metros: 0 }; porVend[n].total += totalObraDe(v); porVend[n].metros += (+v.metros || 0); });
     const arr = Object.entries(porVend).sort((a, b) => b[1].total - a[1].total).slice(0, 8);
     if (!arr.length) return 'Todavía no hay ventas este mes.';
-    let out = '*Ranking ' + MESES[mesActual] + ':*\n';
+    let out = '*Ranking ' + per.label + ':*\n';
     arr.forEach((e, i) => { out += (i + 1) + ') ' + e[0] + ' — ' + fmt(e[1].total) + ' (' + e[1].metros.toFixed(1) + ' m)\n'; });
     return out.trim();
   }
 
   // --- AYUDA ---
-  return hola + 'No te entendí 🤔. Podés preguntarme:\n' +
-    '• *obras de hoy / de mañana*\n' +
-    '• *obras pendientes* / *obras de la semana*\n' +
+  return hola + 'No te entendí del todo 🤔. Probá con:\n' +
+    '• *obras de hoy / de mañana / pendientes / de la semana*\n' +
     '• *repasos de hoy* (1 día antes de la obra)\n' +
-    '• *metros del mes*\n' +
-    '• *cuánto se facturó este mes*\n' +
-    '• *ranking de vendedores*';
+    '• *metros del mes* / *cuánto se facturó*\n' +
+    '• *comisión de Carla* / *comisiones del mes*\n' +
+    '• *cuánto vendió Iván*\n' +
+    '• *diseño más vendido* / *localidad más vendida*\n' +
+    '• *gasto en publicidad* / *ranking de vendedores*';
 }
 
 function ventas_validas(v) { return v.filter(x => x && typeof x === 'object'); }
