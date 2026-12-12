@@ -50,6 +50,26 @@ function vendedorEnTexto(t) {
   if (/\bcaro\b/.test(tt)) return { k: 'carolina', n: 'Carolina' };
   return null;
 }
+// Cálculo de materiales de una obra (igual que el dashboard)
+function calcMaterialesVenta(v) {
+  const metros = +v.metros || 0;
+  const alturaStr = v.altura || '2,00 m';
+  const diseno = v.diseno || 'Sin diseño';
+  const gorros = (v.gorros || 'Sin gorros').toLowerCase();
+  const placasReja = parseInt(v.placasReja) || 0;
+  const altMap = { '1,60 m': { ppp: 4, pilar: '2,80' }, '2,00 m': { ppp: 5, pilar: '2,80' }, '2,40 m': { ppp: 6, pilar: '3,40' }, '2,80 m': { ppp: 7, pilar: '4,00' } };
+  const cfg = altMap[alturaStr] || { ppp: 5, pilar: '2,80' };
+  const paneles = Math.ceil(metros / 2);
+  const pilaresQty = paneles + 1;
+  const placasTotales = paneles * cfg.ppp;
+  let terminales = 0, placasComunes = placasTotales;
+  if (diseno.trim().toLowerCase() === 'similar ladrillo') { terminales = paneles; placasComunes = placasTotales - terminales; }
+  let gorritos = 0;
+  if (gorros.includes('completo')) gorritos = pilaresQty;
+  else if (gorros.includes('intercalado')) gorritos = Math.ceil(pilaresQty / 2);
+  return { metros, paneles, pilaresQty, pilarTipo: cfg.pilar, placasComunes, terminales, placasTotales, placasReja, gorritos, diseno };
+}
+
 // Período que menciona el texto -> {m, y, label}; por defecto el mes actual
 function periodoDe(t, hoy) {
   for (let i = 0; i < MESES.length; i++) { if (t.indexOf(MESES[i]) !== -1) { let y = hoy.getFullYear(); if (i > hoy.getMonth()) y--; return { m: i, y: y, label: MESES[i] }; } }
@@ -90,7 +110,7 @@ async function responder(texto, nombre) {
   // Saludo / presentación
   if (/^(hola|buenas|buen dia|buenos dias|hey|holis|que tal|como va|buenas tardes|buenas noches)\b/.test(t) || t === '' || /^(menu|ayuda|help|opciones|que puedo preguntar|que sabes)/.test(t)) {
     return hola + 'Soy el asistente de HT Premoldeados. Preguntame lo que quieras, por ejemplo:\n' +
-      '• *obras de hoy / de mañana*\n• *obras pendientes* / *obras de la semana*\n• *repasos de hoy* (se hacen 1 día antes de la obra)\n• *metros del mes* / *cuánto se facturó*\n• *comisión de Carla* / *comisiones del mes*\n• *cuánto vendió Iván*\n• *diseño más vendido* / *localidad más vendida*\n• *gasto en publicidad*\n• *ranking de vendedores*\n\nPodés nombrar un mes (ej: _facturado en noviembre_).';
+      '• *obras de hoy / de mañana*\n• *obras pendientes* / *obras de la semana*\n• *repasos de hoy* (se hacen 1 día antes de la obra)\n• *materiales de la semana próxima* (placas, pilares, gorritos)\n• *metros del mes* / *cuánto se facturó*\n• *comisión de Carla* / *comisiones del mes*\n• *cuánto vendió Iván*\n• *diseño más vendido* / *localidad más vendida*\n• *gasto en publicidad*\n• *ranking de vendedores*\n\nPodés nombrar un mes (ej: _facturado en noviembre_).';
   }
 
   const d = await getData();
@@ -148,6 +168,35 @@ async function responder(texto, nombre) {
       out += (i + 1) + ') ' + fechaCorta(v.fecha) + ' — ' + (v.cliente || 'Sin nombre') + ' · ' + (v.localidad || 's/localidad') +
         ' · ' + (v.metros || '?') + 'm' + (v.vendedor ? ' · ' + v.vendedor : '') + '\n';
     });
+    return out.trim();
+  }
+
+  // --- MATERIALES (placas, pilares, terminales, gorritos) POR PERÍODO ---
+  if (/(placa|pilar|terminal|gorrito|panel|material|insumo|hace falta|se necesita|cuanto necesito|que necesito)/.test(t)) {
+    // Rango de fechas de OBRA según el texto
+    const h0 = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
+    const lunesDe = (d) => { const x = new Date(d); const day = (x.getDay() + 6) % 7; x.setDate(x.getDate() - day); x.setHours(0, 0, 0, 0); return x; };
+    let a, b, label;
+    if (/(manana)/.test(t) && !/semana/.test(t)) { a = new Date(h0); a.setDate(a.getDate() + 1); b = new Date(a); label = 'mañana'; }
+    else if (/\bhoy\b/.test(t)) { a = new Date(h0); b = new Date(h0); label = 'hoy'; }
+    else if (/semana (que viene|proxima|entrante|siguiente)|proxima semana/.test(t)) { a = lunesDe(h0); a.setDate(a.getDate() + 7); b = new Date(a); b.setDate(b.getDate() + 6); label = 'la semana próxima'; }
+    else if (/semana/.test(t)) { a = lunesDe(h0); b = new Date(a); b.setDate(b.getDate() + 6); label = 'esta semana'; }
+    else { const mm = periodoDe(t, hoy); a = new Date(mm.y, mm.m, 1); b = new Date(mm.y, mm.m + 1, 0); label = mm.label; }
+    const vs = ventas.filter(v => { const f = parseFecha(v.fecha); return f && f >= a && f <= b; });
+    if (!vs.length) return 'No hay obras agendadas para ' + label + ', así que no se necesitan materiales. 📭';
+    const T = { paneles: 0, pc: 0, term: 0, reja: 0, pil: 0, gor: 0, mt: 0 };
+    vs.forEach(v => { const m = calcMaterialesVenta(v); T.paneles += m.paneles; T.pc += m.placasComunes; T.term += m.terminales; T.reja += m.placasReja; T.pil += m.pilaresQty; T.gor += m.gorritos; T.mt += (+v.metros || 0); });
+    let out = '*Materiales para ' + label + '* (' + vs.length + ' obras · ' + T.mt.toFixed(1) + ' m):\n';
+    out += '• Placas totales: *' + (T.pc + T.term) + '*';
+    if (T.term) out += ' (comunes: ' + T.pc + ' + terminales: ' + T.term + ')';
+    out += '\n• Pilares: *' + T.pil + '*\n';
+    if (T.gor) out += '• Gorritos: *' + T.gor + '*\n';
+    if (T.reja) out += '• Placas reja: *' + T.reja + '*\n';
+    // Desglose por diseño
+    const gD = {};
+    vs.forEach(v => { const m = calcMaterialesVenta(v); const k = v.diseno || 'Sin diseño'; gD[k] = gD[k] || { pc: 0, term: 0, reja: 0, pil: 0, gor: 0, mt: 0, n: 0 }; gD[k].pc += m.placasComunes; gD[k].term += m.terminales; gD[k].reja += m.placasReja; gD[k].pil += m.pilaresQty; gD[k].gor += m.gorritos; gD[k].mt += (+v.metros || 0); gD[k].n++; });
+    out += '\n*Por diseño:*';
+    Object.keys(gD).sort((x, y) => gD[y].mt - gD[x].mt).forEach(k => { const g = gD[k]; out += '\n▸ ' + k + ' (' + g.n + ' obra' + (g.n > 1 ? 's' : '') + ' · ' + g.mt.toFixed(1) + ' m): placas ' + (g.pc + g.term) + (g.term ? ' (term: ' + g.term + ')' : '') + ', pilares ' + g.pil + (g.gor ? ', gorritos ' + g.gor : '') + (g.reja ? ', reja ' + g.reja : ''); });
     return out.trim();
   }
 
@@ -238,6 +287,7 @@ async function responder(texto, nombre) {
   return hola + 'No te entendí del todo 🤔. Probá con:\n' +
     '• *obras de hoy / de mañana / pendientes / de la semana*\n' +
     '• *repasos de hoy* (1 día antes de la obra)\n' +
+    '• *materiales de la semana próxima* (placas, pilares, gorritos)\n' +
     '• *metros del mes* / *cuánto se facturó*\n' +
     '• *comisión de Carla* / *comisiones del mes*\n' +
     '• *cuánto vendió Iván*\n' +
