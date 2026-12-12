@@ -793,7 +793,7 @@ html[data-theme="dark"] .stk-pill.out{background:#3a1a18}
         <div class="form-group" style="margin-bottom:8px"><label class="form-label">Fecha de venta</label><input type="date" id="com-n-fecha" /></div>
       </div>
       <div class="form-group" style="margin-bottom:8px"><label class="form-label">Detalle (opcional)</label><input type="text" id="com-n-det" placeholder="Ej: con portón · con pintura · reja premium" /></div>
-      <button class="btn-primary" style="width:100%" onclick="comAgregar()">Agregar a la lista</button>
+      <div style="display:flex;gap:8px"><button id="com-add-btn" class="btn-primary" style="flex:1" onclick="comAgregar()">Agregar a la lista</button><button id="com-cancel-btn" onclick="comCancelarEdit()" style="display:none;padding:0 16px;border:1.5px solid #DDD;background:#fff;border-radius:8px;cursor:pointer;font-family:inherit">Cancelar</button></div>
     </div>
     <div id="com-tabla"></div>
     <div id="com-resumen" style="margin-top:26px"></div>
@@ -2316,6 +2316,7 @@ function _comItems(){
   return (state.comisiones||[]).filter(function(c){return c.vend===_comSel.v&&(+c.mes)===_comSel.m&&(+c.anio)===_comSel.y;})
     .sort(function(a,b){return parseFecha(a.fecha)-parseFecha(b.fecha);});
 }
+var _comEditId=null;
 function comAgregar(){
   var med=(document.getElementById('com-n-med').value||'').trim();
   var valor=parseMonto(document.getElementById('com-n-valor').value);
@@ -2323,9 +2324,34 @@ function comAgregar(){
   var det=(document.getElementById('com-n-det').value||'').trim();
   if(!med&&!valor){alert('Cargá al menos los metros y el valor de la obra.');return;}
   state.comisiones=state.comisiones||[];
-  state.comisiones.push(touch({vend:_comSel.v,mes:_comSel.m,anio:_comSel.y,med:med,valor:valor,fecha:fecha,det:det}));
+  if(_comEditId){
+    var it=state.comisiones.find(function(c){return c.id===_comEditId;});
+    if(it){it.med=med;it.valor=valor;it.fecha=fecha;it.det=det;touch(it);}
+    _comEditId=null;
+  }else{
+    state.comisiones.push(touch({vend:_comSel.v,mes:_comSel.m,anio:_comSel.y,med:med,valor:valor,fecha:fecha,det:det}));
+  }
   document.getElementById('com-n-med').value='';document.getElementById('com-n-valor').value='';document.getElementById('com-n-fecha').value='';document.getElementById('com-n-det').value='';
+  var b=document.getElementById('com-add-btn');if(b)b.textContent='Agregar a la lista';
+  var cb=document.getElementById('com-cancel-btn');if(cb)cb.style.display='none';
   saveState();renderComisiones();
+}
+function comEditar(id){
+  var it=(state.comisiones||[]).find(function(c){return c.id===id;}); if(!it)return;
+  _comEditId=id;
+  document.getElementById('com-n-med').value=it.med||'';
+  document.getElementById('com-n-valor').value=it.valor||'';
+  document.getElementById('com-n-fecha').value=it.fecha||'';
+  document.getElementById('com-n-det').value=it.det||'';
+  var b=document.getElementById('com-add-btn');if(b)b.textContent='Guardar cambios';
+  var cb=document.getElementById('com-cancel-btn');if(cb)cb.style.display='';
+  document.getElementById('com-n-med').focus();
+}
+function comCancelarEdit(){
+  _comEditId=null;
+  document.getElementById('com-n-med').value='';document.getElementById('com-n-valor').value='';document.getElementById('com-n-fecha').value='';document.getElementById('com-n-det').value='';
+  var b=document.getElementById('com-add-btn');if(b)b.textContent='Agregar a la lista';
+  var cb=document.getElementById('com-cancel-btn');if(cb)cb.style.display='none';
 }
 function _comPagoKey(v){return 'ht-compago-'+v+'-'+_comSel.y+'-'+_comSel.m;}
 function setComPago(v,val){_lset(_comPagoKey(v),(val||'').toString().replace(',','.').replace(/[^0-9.]/g,''));renderComResumen();}
@@ -2400,7 +2426,7 @@ function renderComisiones(){
     var val=(+c.valor||0); totVal+=val; totMt+=_comMetros(c.med);
     var d=parseFecha(c.fecha); var fv=(!c.fecha||isNaN(d))?'':(String(d.getDate()).padStart(2,'0')+'-'+String(d.getMonth()+1).padStart(2,'0'));
     var medCell=(c.med||'')+(c.det?'<div style="font-size:11px;color:#2A6B2A;font-style:italic;margin-top:2px">'+c.det.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</div>':'');
-    return '<tr style="background:#CFF7C4"><td style="padding:8px 10px;font-weight:700;color:#1A6B1A;border:1px solid #fff;vertical-align:top">COMISIÓN</td><td style="padding:8px 10px;border:1px solid #fff">'+medCell+'</td><td style="padding:8px 10px;text-align:right;border:1px solid #fff;vertical-align:top">'+fmt(val)+'</td><td style="padding:8px 10px;text-align:center;border:1px solid #fff;vertical-align:top">'+fv+'<span onclick="comEliminar(\''+c.id+'\')" title="Eliminar" style="margin-left:10px;color:#C62828;cursor:pointer;font-weight:900">✕</span></td></tr>';
+    return '<tr style="background:#CFF7C4"><td style="padding:8px 10px;font-weight:700;color:#1A6B1A;border:1px solid #fff;vertical-align:top">COMISIÓN</td><td style="padding:8px 10px;border:1px solid #fff">'+medCell+'</td><td style="padding:8px 10px;text-align:right;border:1px solid #fff;vertical-align:top">'+fmt(val)+'</td><td style="padding:8px 10px;text-align:center;border:1px solid #fff;vertical-align:top;white-space:nowrap">'+fv+'<span onclick="comEditar(\''+c.id+'\')" title="Editar" style="margin-left:10px;cursor:pointer">✏️</span><span onclick="comEliminar(\''+c.id+'\')" title="Eliminar" style="margin-left:8px;color:#C62828;cursor:pointer;font-weight:900">✕</span></td></tr>';
   }).join('');
   if(!vs.length)rows='<tr><td colspan="4" style="padding:18px;text-align:center;color:#999">Todavía no cargaste obras de '+_comNombre(_comSel.v)+' en '+_COM_MESES[_comSel.m].toLowerCase()+' '+_comSel.y+'.</td></tr>';
   var rate=_comTasa(totVal);
