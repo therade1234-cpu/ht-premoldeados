@@ -60,6 +60,11 @@ html[data-theme="dark"] [style*="background:#F7F7F7"],html[data-theme="dark"] [s
 html[data-theme="dark"] [style*="background:#F0F0F0"]{background:#1A3D6A!important}
 html[data-theme="dark"] [style*="background:#FDF3EF"],html[data-theme="dark"] [style*="background:#FFF8F5"],html[data-theme="dark"] [style*="background:#FFF0EE"],html[data-theme="dark"] [style*="background:#FFF3EE"],html[data-theme="dark"] [style*="background:#FBEDE6"]{background:#1A3556!important}
 html[data-theme="dark"] [style*="background:#EFF6FF"],html[data-theme="dark"] [style*="background:#EDF5FF"],html[data-theme="dark"] [style*="background:#EDF7EE"]{background:#163559!important}
+/* Resumen del día — tarjeta (el acento fuerza --or-bg claro, por eso override explícito) */
+html[data-theme="dark"] .resumen-card{background:#163559!important;border-color:#2A5580!important}
+html[data-theme="dark"] .resumen-card [style*="background:#FFF3CD"]{background:#3A3416!important;border-color:#6B5E1F!important}
+html[data-theme="dark"] .resumen-card [style*="color:#7A5C00"]{color:#F0D98A!important}
+html[data-theme="dark"] .resumen-card [style*="color:#999"]{color:#8BAECB!important}
 /* Inline style overrides — texto */
 html[data-theme="dark"] [style*="color:#1A1A1A"],html[data-theme="dark"] [style*="color: #1A1A1A"],html[data-theme="dark"] [style*="color:#333333"]{color:#E8F1FA!important}
 html[data-theme="dark"] [style*="color:#6B6B6B"],html[data-theme="dark"] [style*="color:#555"],html[data-theme="dark"] [style*="color:#888"],html[data-theme="dark"] [style*="color:#B0B0B0"],html[data-theme="dark"] [style*="color:#444"],html[data-theme="dark"] [style*="color:#A0A0A0"]{color:#8BAECB!important}
@@ -2506,7 +2511,7 @@ function renderResumenDia(rol){
   var hs=_ymdHoy(hoy), ms=_ymdHoy(man);
   var obrasHoy=(state.ventas||[]).filter(function(v){return (v.fecha||'')===hs;});
   var obrasMan=(state.ventas||[]).filter(function(v){return (v.fecha||'')===ms;});
-  var card=function(inner){return '<div style="background:var(--or-bg);border:1px solid var(--or-l);border-radius:16px;padding:16px 18px">'+inner+'</div>';};
+  var card=function(inner){return '<div class="resumen-card" style="background:var(--or-bg);border:1px solid var(--or-l);border-radius:16px;padding:16px 18px">'+inner+'</div>';};
   var lista=function(arr){return arr.map(function(v){return '<div style="padding:6px 0;border-top:1px solid var(--or-l);font-size:13px;color:#1A1A1A">• '+(v.cliente||'s/n')+' — '+(v.localidad||'')+' · '+(v.metros||'?')+'m'+(v.altura?' · '+v.altura:'')+'</div>';}).join('');};
   var out='';
   if(rol==='vendedor'){
