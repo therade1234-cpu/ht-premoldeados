@@ -47,7 +47,7 @@ async function responder(texto, nombre) {
   // Saludo / presentación
   if (/^(hola|buenas|buen dia|buen día|buenos dias|buenos días|hey|holis|que tal|qué tal)\b/.test(t) || t === '') {
     return hola + 'Soy el asistente de HT Premoldeados. Preguntame:\n' +
-      '• *metros del mes*\n• *cuánto se facturó este mes*\n• *obras de mañana*\n• *obras de hoy*\n• *ranking de vendedores*';
+      '• *obras de hoy / de mañana*\n• *obras pendientes* / *obras de la semana*\n• *repasos de hoy* (se hacen 1 día antes de la obra)\n• *metros del mes*\n• *cuánto se facturó este mes*\n• *ranking de vendedores*';
   }
 
   const d = await getData();
@@ -58,6 +58,26 @@ async function responder(texto, nombre) {
   const esMes = (v) => { const f = parseFecha(v.fechaVenta || v.fecha); return f && f.getMonth() === mesActual && f.getFullYear() === anioActual; };
   const totalObraDe = (v) => (+v.totalObra || (+v.metros || 0) * (+v.precio || 0) || 0);
 
+  // --- REPASOS (se hacen UN DÍA ANTES de la obra) ---
+  if (/repas/.test(t)) {
+    // El repaso que se hace el día X corresponde a la obra del día X+1.
+    let base = new Date(hoy), etiqueta = 'hoy';
+    if (/(mañana|manana)/.test(t)) { base.setDate(base.getDate() + 1); etiqueta = 'mañana'; }
+    else if (/pasado/.test(t)) { base.setDate(base.getDate() + 2); etiqueta = 'pasado mañana'; }
+    const obraDia = new Date(base); obraDia.setDate(obraDia.getDate() + 1);
+    const fechaObra = obraDia.getDate() + '/' + (obraDia.getMonth() + 1);
+    const vs = ventas.filter(v => (v.fecha || '') === ymd(obraDia));
+    if (!vs.length) return 'No tenés repasos para hacer ' + etiqueta + ' (no hay obras agendadas para el ' + fechaObra + ').';
+    let out = '*Repasos para hacer ' + etiqueta + '* (obras del ' + fechaObra + ') — ' + vs.length + ':\n';
+    vs.forEach((v, i) => {
+      out += (i + 1) + ') ' + (v.cliente || 'Sin nombre') + ' — ' + (v.localidad || 's/localidad') +
+        ' · ' + (v.metros || '?') + 'm' + (v.altura ? ' a ' + v.altura : '') +
+        (v.vendedor ? ' · ' + v.vendedor : '') + '\n';
+    });
+    out += '\n⚠️ Recordá: el repaso se hace el día *antes* de la obra.';
+    return out.trim();
+  }
+
   // --- OBRAS DE MAÑANA / HOY / un día ---
   if (/\bobras?\b/.test(t) && /(mañana|manana)/.test(t)) {
     const man = new Date(hoy); man.setDate(man.getDate() + 1);
@@ -65,6 +85,23 @@ async function responder(texto, nombre) {
   }
   if (/\bobras?\b/.test(t) && /\bhoy\b/.test(t)) {
     return obrasDelDia(ventas, ymd(hoy), 'hoy ' + hoy.getDate() + '/' + (hoy.getMonth() + 1));
+  }
+
+  // --- OBRAS PENDIENTES / PRÓXIMAS / DE LA SEMANA ---
+  if (/\bobras?\b/.test(t) && /(pendient|proxim|próxim|que vien|siguiente|semana|agenda|vienen|adelante)/.test(t)) {
+    const h0 = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
+    const hasta = new Date(h0); hasta.setDate(hasta.getDate() + 7);
+    const semana = /semana/.test(t);
+    const vs = ventas.filter(v => { const f = parseFecha(v.fecha); return f && f >= h0 && (!semana || f <= hasta); })
+      .sort((a, b) => parseFecha(a.fecha) - parseFecha(b.fecha));
+    if (!vs.length) return semana ? 'No hay obras agendadas para los próximos 7 días.' : 'No hay obras pendientes agendadas.';
+    const titulo = semana ? '*Obras de los próximos 7 días*' : '*Obras pendientes*';
+    let out = titulo + ' (' + vs.length + '):\n';
+    vs.forEach((v, i) => {
+      out += (i + 1) + ') ' + fechaCorta(v.fecha) + ' — ' + (v.cliente || 'Sin nombre') + ' · ' + (v.localidad || 's/localidad') +
+        ' · ' + (v.metros || '?') + 'm' + (v.vendedor ? ' · ' + v.vendedor : '') + '\n';
+    });
+    return out.trim();
   }
 
   // --- METROS VENDIDOS DEL MES ---
@@ -96,10 +133,11 @@ async function responder(texto, nombre) {
 
   // --- AYUDA ---
   return hola + 'No te entendí 🤔. Podés preguntarme:\n' +
+    '• *obras de hoy / de mañana*\n' +
+    '• *obras pendientes* / *obras de la semana*\n' +
+    '• *repasos de hoy* (1 día antes de la obra)\n' +
     '• *metros del mes*\n' +
     '• *cuánto se facturó este mes*\n' +
-    '• *obras de mañana*\n' +
-    '• *obras de hoy*\n' +
     '• *ranking de vendedores*';
 }
 
