@@ -43,13 +43,21 @@ function comTasa(total) {
   return 0;
 }
 // Vendedores de comisiones
-const COM_VEND = [{ k: 'carolina', n: 'Carolina' }, { k: 'ivan', n: 'Iván' }, { k: 'carla', n: 'Carla' }, { k: 'karen', n: 'Karen' }, { k: 'luciana', n: 'Luciana' }];
+// alias = cómo aparece el vendedor escrito en las ventas (variantes)
+const COM_VEND = [
+  { k: 'carolina', n: 'Carolina', alias: ['carolina', 'caro'] },
+  { k: 'ivan', n: 'Iván', alias: ['ivan', 'ivi'] },
+  { k: 'carla', n: 'Carla', alias: ['carla'] },
+  { k: 'karen', n: 'Karen', alias: ['karen'] },
+  { k: 'luciana', n: 'Luciana', alias: ['luciana', 'lu'] },
+];
 function vendedorEnTexto(t) {
   const tt = t.replace(/á/g, 'a').replace(/í/g, 'i');
-  for (const v of COM_VEND) { if (tt.indexOf(v.k.replace(/á/g, 'a').replace(/í/g, 'i')) !== -1) return v; }
-  if (/\bcaro\b/.test(tt)) return { k: 'carolina', n: 'Carolina' };
+  for (const v of COM_VEND) { for (const a of v.alias) { if (new RegExp('\\b' + a + '\\b').test(tt)) return v; } }
   return null;
 }
+// ¿la venta pertenece a este vendedor? (según cómo esté escrito el nombre)
+function ventaEsDe(v, vend) { const n = (v.vendedor || '').toLowerCase(); return vend.alias.some(a => n.indexOf(a) !== -1); }
 // Cálculo de materiales de una obra (igual que el dashboard)
 function calcMaterialesVenta(v) {
   const metros = +v.metros || 0;
@@ -220,7 +228,7 @@ async function responder(texto, nombre) {
   // --- VENTAS DE UN VENDEDOR ---
   const vendPreg = vendedorEnTexto(t);
   if (vendPreg && /(vend|factur|cuanto|cuánto|obras|metros|hizo|lleva)/.test(t)) {
-    const vs = ventas.filter(esMes).filter(v => (v.vendedor || '').toLowerCase().indexOf(vendPreg.k) !== -1 || (vendPreg.k === 'carolina' && /caro/.test((v.vendedor || '').toLowerCase())));
+    const vs = ventas.filter(esMes).filter(v => ventaEsDe(v, vendPreg));
     if (!vs.length) return vendPreg.n + ' no tiene ventas cargadas en ' + per.label + '.';
     const total = vs.reduce((s, v) => s + totalObraDe(v), 0);
     const metros = vs.reduce((s, v) => s + (+v.metros || 0), 0);
@@ -275,7 +283,7 @@ async function responder(texto, nombre) {
   if (/(ranking|vendedor|mejor)/.test(t)) {
     const vs = ventas.filter(esMes);
     const porVend = {};
-    vs.forEach(v => { const n = v.vendedor || 'Sin asignar'; porVend[n] = porVend[n] || { total: 0, metros: 0 }; porVend[n].total += totalObraDe(v); porVend[n].metros += (+v.metros || 0); });
+    vs.forEach(v => { const vd = COM_VEND.find(x => ventaEsDe(v, x)); const n = vd ? vd.n : (v.vendedor || 'Sin asignar'); porVend[n] = porVend[n] || { total: 0, metros: 0 }; porVend[n].total += totalObraDe(v); porVend[n].metros += (+v.metros || 0); });
     const arr = Object.entries(porVend).sort((a, b) => b[1].total - a[1].total).slice(0, 8);
     if (!arr.length) return 'Todavía no hay ventas este mes.';
     let out = '*Ranking ' + per.label + ':*\n';
