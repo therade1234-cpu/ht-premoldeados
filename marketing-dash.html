@@ -222,6 +222,7 @@
         <button class="tab" data-view="geografico">Geográfico</button>
         <button class="tab" data-view="videos">Videos</button>
         <button class="tab" data-view="campanias">Campañas</button>
+        <button class="tab" data-view="pautavend">Pauta x vendedor</button>
         <button class="tab" data-view="ingresos">Ingresos</button>
         <button class="tab" data-view="reportes">Reportes</button>
         <button class="tab" data-view="config">Configuración</button>
@@ -471,6 +472,30 @@
           </table>
         </div>
       </div>
+    </div>
+
+    <div id="view-pautavend" style="display:none">
+      <div class="head" style="padding:26px 0 10px">
+        <div>
+          <h1>Gasto de pauta por vendedor <span class="demo-tag" id="modo-pv">Demo · datos de ejemplo</span></h1>
+          <div class="sub">Lo invertido en publicidad (Meta Ads) por cada vendedor en el mes elegido</div>
+        </div>
+        <div class="controls">
+          <select id="pv-mes" class="hinput" aria-label="Mes"></select>
+        </div>
+      </div>
+      <div class="card" style="padding:0;overflow:hidden">
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr>
+              <th>Vendedor</th><th class="r">Gasto de pauta</th><th class="r">Consultas</th>
+              <th class="r">Costo / consulta</th><th class="r">Campañas</th>
+            </tr></thead>
+            <tbody id="pv-rows"><tr><td colspan="5" style="text-align:center;padding:16px;color:var(--faint)">Elegí un mes</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="ksub" style="margin-top:10px">Se agrupa por el nombre de cada campaña (ej. "Ivan (CBO) 26" → Iván). Cruzalo con las ventas de ese vendedor en el mismo mes.</div>
     </div>
 
     <div id="view-reportes" style="display:none">
@@ -1136,11 +1161,11 @@
   });
 
   // ---- navegación entre pestañas ----
-  var VISTAS={dashboard:'view-dashboard',historial:'view-historial',geografico:'view-geografico',videos:'view-videos',campanias:'view-campanias',reportes:'view-reportes',ingresos:'view-ingresos',config:'view-config'};
+  var VISTAS={dashboard:'view-dashboard',historial:'view-historial',geografico:'view-geografico',videos:'view-videos',campanias:'view-campanias',pautavend:'view-pautavend',reportes:'view-reportes',ingresos:'view-ingresos',config:'view-config'};
   var NOMBRES={};
   function showView(v){
     ['view-dashboard','view-historial','view-geografico','view-videos','view-campanias','view-reportes','view-ingresos','view-config','view-soon'].forEach(function(id){var e=document.getElementById(id);if(e)e.style.display='none';});
-    if(VISTAS[v]){ document.getElementById(VISTAS[v]).style.display=''; if(v==='historial')paintHist(); if(v==='geografico'){paintGeo();initGeo();} if(v==='videos')paintVideosFull(); if(v==='campanias')paintCampDir(); if(v==='reportes')renderReportes(); if(v==='ingresos'){poblarDatalistCampanas();cargarIngresos();} if(v==='config')cargarConfig(); }
+    if(VISTAS[v]){ document.getElementById(VISTAS[v]).style.display=''; if(v==='historial')paintHist(); if(v==='geografico'){paintGeo();initGeo();} if(v==='videos')paintVideosFull(); if(v==='campanias')paintCampDir(); if(v==='pautavend')initPautaVend(); if(v==='reportes')renderReportes(); if(v==='ingresos'){poblarDatalistCampanas();cargarIngresos();} if(v==='config')cargarConfig(); }
     else { document.getElementById('view-soon').style.display=''; document.getElementById('soon-title').textContent=NOMBRES[v]||'Próximamente'; }
     [].forEach.call(document.querySelectorAll('#navtabs .tab'),function(b){b.classList.toggle('on',b.dataset.view===v);});
     try{window.scrollTo(0,0);}catch(e){}
@@ -1276,6 +1301,69 @@
   if(repSeg)repSeg.addEventListener('click',function(e){
     var b=e.target.closest('button'); if(!b)return; cambiarPeriodo(b.dataset.p);
   });
+
+  // ---- GASTO DE PAUTA POR VENDEDOR (por mes) ----
+  // Nombre lindo del vendedor a partir de la primera palabra de la campaña.
+  var PV_MAP={ivan:'Iván',caro:'Carolina',carolina:'Carolina',carla:'Carla',pri:'Priscila',priscila:'Priscila',mati:'Matías',matias:'Matías',vicky:'Vicky',valen:'Valentina',valentina:'Valentina',karen:'Karen',luciana:'Luciana'};
+  function pvVendedorDe(nombreCamp){
+    var n=(nombreCamp||'').trim();
+    if(/^leads/i.test(n)) return 'Leads calificados';
+    var w=n.split(/[\s(]/)[0].replace(/[^A-Za-zÁÉÍÓÚáéíóúÑñ]/g,'');
+    if(!w) return 'Otras';
+    var k=w.toLowerCase();
+    return PV_MAP[k] || (w.charAt(0).toUpperCase()+w.slice(1).toLowerCase());
+  }
+  var _pvInit=false;
+  function initPautaVend(){
+    var sel=document.getElementById('pv-mes');
+    if(sel && !_pvInit){
+      _pvInit=true;
+      var hoy=new Date(), opts='';
+      for(var i=0;i<14;i++){
+        var d=new Date(hoy.getFullYear(),hoy.getMonth()-i,1);
+        var val=d.getFullYear()+'-'+(d.getMonth()+1);
+        opts+='<option value="'+val+'">'+MESES[d.getMonth()]+' '+d.getFullYear()+'</option>';
+      }
+      sel.innerHTML=opts;
+      // por defecto, mes anterior (suele ser el que se quiere revisar ya cerrado)
+      sel.selectedIndex=Math.min(1,sel.options.length-1);
+      sel.addEventListener('change',renderPautaVend);
+    }
+    renderPautaVend();
+  }
+  var MESES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+  async function renderPautaVend(){
+    var sel=document.getElementById('pv-mes'), rows=document.getElementById('pv-rows');
+    if(!sel||!rows) return;
+    var parts=(sel.value||'').split('-'), y=parseInt(parts[0],10), m=parseInt(parts[1],10);
+    rows.innerHTML='<tr><td colspan="5" style="text-align:center;padding:16px;color:var(--faint)">Cargando…</td></tr>';
+    var lista=null, live=false;
+    try{
+      var res=await fetch('/api/meta?y='+y+'&m='+m,{cache:'no-store'});
+      var j=await res.json();
+      if(j&&j.configured && !j.error && j.campanias){ lista=j.campanias; live=true; }
+    }catch(e){}
+    if(!lista){ lista=camps.map(function(c){return {nombre:c.name,gasto:c.gasto,consultas:c.consultas};}); } // demo
+    // agrupar por vendedor
+    var g={};
+    lista.forEach(function(c){
+      var v=pvVendedorDe(c.nombre);
+      if(!g[v]) g[v]={vend:v,gasto:0,consultas:0,camps:0};
+      g[v].gasto+=(+c.gasto||0); g[v].consultas+=(+c.consultas||0); g[v].camps++;
+    });
+    var arr=Object.keys(g).map(function(k){return g[k];}).sort(function(a,b){return b.gasto-a.gasto;});
+    var tg=0,tc=0;
+    var html=arr.map(function(r){
+      tg+=r.gasto; tc+=r.consultas;
+      var cpc=r.consultas?r.gasto/r.consultas:0;
+      return '<tr><td class="cname">'+r.vend+'</td><td class="r num">'+money(r.gasto)+'</td><td class="r num">'+numf(r.consultas)+'</td><td class="r num">'+(r.consultas?money(cpc):'—')+'</td><td class="r num" style="color:var(--muted)">'+r.camps+'</td></tr>';
+    }).join('');
+    if(!arr.length) html='<tr><td colspan="5" style="text-align:center;padding:16px;color:var(--faint)">Sin gasto de pauta en '+MESES[m-1]+' '+y+'</td></tr>';
+    else html+='<tr style="border-top:2px solid var(--line);font-weight:800"><td>TOTAL</td><td class="r num">'+money(tg)+'</td><td class="r num">'+numf(tc)+'</td><td class="r num">'+(tc?money(tg/tc):'—')+'</td><td></td></tr>';
+    rows.innerHTML=html;
+    var tag=document.getElementById('modo-pv');
+    if(tag){ tag.textContent=live?'En vivo · Meta Ads':'Demo · datos de ejemplo'; tag.style.background=live?'var(--good-ghost)':'var(--accent-ghost)'; tag.style.color=live?'var(--good)':'var(--accent)'; }
+  }
 
   cambiarPeriodo('mes');
 })();

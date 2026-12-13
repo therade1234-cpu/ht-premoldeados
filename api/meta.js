@@ -63,6 +63,17 @@ function rangos(tipo) {
   const pFin = new Date(Date.UTC(y, m, 0));
   return { since: ymd(ini), until: ymd(hoy), pSince: ymd(pIni), pUntil: ymd(pFin) };
 }
+// Rango de un mes específico (año completo, mes 0-11). until = último día del mes,
+// salvo que sea el mes en curso (ahí hasta hoy, porque Meta no tiene datos futuros).
+function rangoMesEsp(y, m) {
+  const hoy = new Date(Date.now() - 3 * 60 * 60 * 1000);
+  const ini = new Date(Date.UTC(y, m, 1));
+  let fin = new Date(Date.UTC(y, m + 1, 0)); // último día del mes
+  if (fin > hoy) fin = hoy;
+  const pIni = new Date(Date.UTC(y, m - 1, 1));
+  const pFin = new Date(Date.UTC(y, m, 0));
+  return { since: ymd(ini), until: ymd(fin), pSince: ymd(pIni), pUntil: ymd(pFin) };
+}
 
 function q(params) {
   return Object.keys(params).map(k => k + '=' + encodeURIComponent(params[k])).join('&');
@@ -103,9 +114,17 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    let tipo = 'mes';
-    try { tipo = new URL(req.url, 'http://x').searchParams.get('range') || 'mes'; } catch (e) {}
-    const r = rangos(tipo);
+    let tipo = 'mes', qy = null, qm = null;
+    try {
+      const sp = new URL(req.url, 'http://x').searchParams;
+      tipo = sp.get('range') || 'mes';
+      qy = parseInt(sp.get('y'), 10);
+      qm = parseInt(sp.get('m'), 10); // 1-12
+    } catch (e) {}
+    // Si viene ?y=YYYY&m=MM se consulta ese mes puntual (p.ej. noviembre),
+    // además del período normal (semana/mes/hist).
+    const mesEsp = (qy && qm >= 1 && qm <= 12);
+    const r = mesEsp ? rangoMesEsp(qy, qm - 1) : rangos(tipo);
     const tr = JSON.stringify({ since: r.since, until: r.until });
 
     // Totales del período (suma de todas las cuentas)
