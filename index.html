@@ -2600,6 +2600,16 @@ function renderResumenDia(rol){
       '<div id="metas-edit" style="display:none"><textarea id="metas-txt" rows="4" style="width:100%;padding:10px;border:1.5px solid #CCC;border-radius:8px;font-family:inherit;font-size:13px;resize:vertical" placeholder="Ej:&#10;• Vender 300 m este mes&#10;• 2 ventas por semana&#10;• Seguir a los presupuestos pendientes"></textarea><div style="display:flex;gap:8px;margin-top:8px"><button class="btn-primary" onclick="guardarMetas()" style="padding:8px 16px">Guardar</button><button onclick="cancelarMetas()" style="padding:8px 16px;border:1.5px solid #DDD;background:#fff;border-radius:8px;cursor:pointer;font-family:inherit">Cancelar</button></div></div>'+
       '</div>';
     out=card(h);
+  } else if(rol==='produccion'){
+    // Producción NO ve plata ni metros vendidos: solo las obras del día para organizarse.
+    var tileP=function(t,v,c){return '<div style="flex:1;min-width:120px"><div style="font-size:10.5px;color:#888;font-weight:700;text-transform:uppercase;letter-spacing:.03em">'+t+'</div><div style="font-size:18px;font-weight:800;color:'+(c||'#1A1A1A')+';margin-top:2px">'+v+'</div></div>';};
+    var innerP='<div style="font-weight:800;color:var(--or-d);margin-bottom:4px;font-size:15px">Resumen de hoy</div>'+
+      '<div style="font-size:14.5px;color:#444;font-style:italic;border-left:3px solid var(--or-l);padding-left:12px;margin-bottom:16px;line-height:1.4">A organizar el día. ¡Buen trabajo en cada obra! 💪</div>'+
+      '<div style="display:flex;flex-wrap:wrap;gap:16px">'+
+      tileP('Obras hoy',obrasHoy.length,'#1A1A1A')+
+      tileP('Obras mañana',obrasMan.length,obrasMan.length?'#D97706':'#1A1A1A')+
+      '</div>';
+    out=card(innerP);
   } else {
     var mesV=(state.ventas||[]).filter(function(v){var d=parseFecha(v.fechaVenta||v.fecha);return d&&!isNaN(d)&&d.getMonth()===hoy.getMonth()&&d.getFullYear()===hoy.getFullYear();});
     var totMes=mesV.reduce(function(s,v){return s+(+v.totalObra||((+v.metros||0)*(+v.precio||0))||0);},0);
