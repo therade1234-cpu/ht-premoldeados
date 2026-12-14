@@ -2143,7 +2143,7 @@ function asisAdd(html,who){
 }
 function renderAsistente(){
   var c=document.getElementById('asis-msgs');if(c)c.innerHTML='';
-  asisAdd('¡Hola! Soy tu asistente de HT Premoldeados 👋<br>Preguntame lo que quieras sobre obras y ventas.','bot');
+  asisAdd('¡Hola! Soy tu asistente de HT Premoldeados con IA 🤖<br>Preguntame lo que quieras sobre obras, ventas, vendedores, comisiones, materiales o números del negocio. Puedo hacer cuentas y comparaciones.','bot');
   var chips=['Obras de mañana','Placas y pilares de la semana próxima','Metros vendidos este mes','Cuánto se facturó este mes','Diseño más vendido','Localidad más vendida','Gasto en publicidad','Ranking de vendedores','Ranking histórico','Obras pendientes'];
   var ch=document.getElementById('asis-chips');
   if(ch)ch.innerHTML=chips.map(function(x){return '<button onclick="asisPreg(this.textContent)" style="background:#FDF3EF;color:#993C1D;border:1px solid #F0D0C0;border-radius:20px;padding:7px 13px;font-size:12.5px;font-weight:600;cursor:pointer">'+x+'</button>';}).join('');
@@ -2259,14 +2259,33 @@ function adminAsisGo(){
   openPanel('asistente');
   setTimeout(function(){asisPreg(q);},120);
 }
+var _asisHist=[];
 function asisPreg(txt){
   var inp=document.getElementById('asis-input');
   var q=(txt!==undefined?txt:(inp?inp.value:'')||'').trim();
   if(!q)return;
   if(inp)inp.value='';
   asisAdd(q,'user');
-  var resp;try{resp=asisResponder(q);}catch(e){resp='Uy, hubo un error procesando la pregunta.';}
-  setTimeout(function(){asisAdd(resp,'bot');},180);
+  // burbuja "pensando" que después se reemplaza con la respuesta
+  var c=document.getElementById('asis-msgs');
+  var d=document.createElement('div');
+  d.style.cssText='max-width:85%;padding:11px 14px;border-radius:14px;font-size:14px;line-height:1.55;align-self:flex-start;background:#F2F2F2;color:#8A8A8A;border-bottom-left-radius:4px';
+  d.innerHTML='Pensando… 🤔';
+  if(c)c.appendChild(d);
+  setTimeout(function(){d.scrollIntoView({behavior:'smooth',block:'end'});},30);
+  // Respaldo local (asistente por reglas) si la IA no está disponible
+  function fallback(){ var resp; try{resp=asisResponder(q);}catch(e){resp='Uy, hubo un error procesando la pregunta.';} d.innerHTML=resp; d.style.color='#1A1A1A'; }
+  fetch('/api/asistente',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pregunta:q,historial:_asisHist})})
+    .then(function(r){return r.json();})
+    .then(function(j){
+      if(j&&j.ok&&j.respuesta){
+        d.innerHTML=j.respuesta; d.style.color='#1A1A1A';
+        _asisHist.push({role:'user',content:q});
+        _asisHist.push({role:'assistant',content:j.respuesta.replace(/<[^>]+>/g,' ')});
+        if(_asisHist.length>12)_asisHist=_asisHist.slice(-12);
+      } else { fallback(); }
+    })
+    .catch(function(){ fallback(); });
 }
 // ============================================================
 let rolActual='admin';
