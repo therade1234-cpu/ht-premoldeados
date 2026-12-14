@@ -792,6 +792,7 @@ html[data-theme="dark"] .stk-pill.out{background:#3a1a18}
     <div style="font-size:12px;color:#666;background:#F4F4F4;border-radius:8px;padding:8px 12px;margin-bottom:14px">La comisión se calcula sola según lo facturado: desde $12M → 2% · $17M → 3% · $22M → 4% · $27M → 5% · $32M → 6%. Menos de $12M no comisiona.</div>
     <div class="card" style="margin-bottom:16px">
       <div class="card-title">Agregar obra</div>
+      <div class="form-group" style="margin-bottom:8px"><label class="form-label">Vendedor</label><select id="com-n-vend"></select></div>
       <div style="display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px">
         <div class="form-group" style="margin-bottom:8px"><label class="form-label">Metros vendidos</label><input type="text" id="com-n-med" placeholder="Ej: 40 x 2" /></div>
         <div class="form-group" style="margin-bottom:8px"><label class="form-label">Valor de la obra ($)</label><input type="text" id="com-n-valor" placeholder="0" /></div>
@@ -2330,7 +2331,7 @@ function confirmarPassAdmin(){
 }
 var COM_VEND=[{k:'carolina',n:'Carolina'},{k:'ivan',n:'Iván'},{k:'carla',n:'Carla'},{k:'karen',n:'Karen'},{k:'luciana',n:'Luciana'}];
 var _COM_MESES=['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'];
-var _comSel={v:'carolina',m:(new Date()).getMonth(),y:(new Date()).getFullYear()};
+var _comSel={v:'general',m:(new Date()).getMonth(),y:(new Date()).getFullYear()};
 function _comNombre(k){for(var i=0;i<COM_VEND.length;i++){if(COM_VEND[i].k===k)return COM_VEND[i].n;}return k;}
 function _comTasa(total){
   if(total>=32000000)return 6;
@@ -2350,18 +2351,20 @@ function _comItems(){
 }
 var _comEditId=null;
 function comAgregar(){
+  var vend=(document.getElementById('com-n-vend').value||'').trim();
   var med=(document.getElementById('com-n-med').value||'').trim();
   var valor=parseMonto(document.getElementById('com-n-valor').value);
   var fecha=document.getElementById('com-n-fecha').value||'';
   var det=(document.getElementById('com-n-det').value||'').trim();
+  if(!vend){alert('Elegí el vendedor de la obra.');return;}
   if(!med&&!valor){alert('Cargá al menos los metros y el valor de la obra.');return;}
   state.comisiones=state.comisiones||[];
   if(_comEditId){
     var it=state.comisiones.find(function(c){return c.id===_comEditId;});
-    if(it){it.med=med;it.valor=valor;it.fecha=fecha;it.det=det;touch(it);}
+    if(it){it.vend=vend;it.med=med;it.valor=valor;it.fecha=fecha;it.det=det;touch(it);}
     _comEditId=null;
   }else{
-    state.comisiones.push(touch({vend:_comSel.v,mes:_comSel.m,anio:_comSel.y,med:med,valor:valor,fecha:fecha,det:det}));
+    state.comisiones.push(touch({vend:vend,mes:_comSel.m,anio:_comSel.y,med:med,valor:valor,fecha:fecha,det:det,estado:'pendiente'}));
   }
   document.getElementById('com-n-med').value='';document.getElementById('com-n-valor').value='';document.getElementById('com-n-fecha').value='';document.getElementById('com-n-det').value='';
   var b=document.getElementById('com-add-btn');if(b)b.textContent='Agregar a la lista';
@@ -2371,6 +2374,7 @@ function comAgregar(){
 function comEditar(id){
   var it=(state.comisiones||[]).find(function(c){return c.id===id;}); if(!it)return;
   _comEditId=id;
+  var nv=document.getElementById('com-n-vend');if(nv)nv.value=it.vend||'';
   document.getElementById('com-n-med').value=it.med||'';
   document.getElementById('com-n-valor').value=it.valor||'';
   document.getElementById('com-n-fecha').value=it.fecha||'';
@@ -2461,7 +2465,20 @@ async function comEliminar(id){
 }
 function renderComisiones(){
   var tabsEl=document.getElementById('com-tabs'); if(!tabsEl)return;
-  tabsEl.innerHTML=COM_VEND.map(function(x){var on=x.k===_comSel.v;return '<button onclick="comSelVend(\''+x.k+'\')" style="padding:8px 16px;border-radius:999px;border:1.5px solid '+(on?'var(--or)':'#DDD')+';background:'+(on?'var(--or)':'#fff')+';color:'+(on?'#fff':'#444')+';font-weight:700;cursor:pointer;font-family:inherit;font-size:13px">'+x.n+'</button>';}).join('');
+  var tabsArr=[{k:'general',n:'📊 General'}].concat(COM_VEND);
+  tabsEl.innerHTML=tabsArr.map(function(x){var on=x.k===_comSel.v;return '<button onclick="comSelVend(\''+x.k+'\')" style="padding:8px 16px;border-radius:999px;border:1.5px solid '+(on?'var(--or)':'#DDD')+';background:'+(on?'var(--or)':'#fff')+';color:'+(on?'#fff':'#444')+';font-weight:700;cursor:pointer;font-family:inherit;font-size:13px">'+x.n+'</button>';}).join('');
+  // Selector de vendedor del formulario "Agregar obra"
+  var nvEl=document.getElementById('com-n-vend');
+  if(nvEl){var prev=nvEl.value;nvEl.innerHTML='<option value="">Elegí el vendedor…</option>'+COM_VEND.map(function(x){return '<option value="'+x.k+'">'+x.n+'</option>';}).join('');
+    if(_comSel.v!=='general')nvEl.value=_comSel.v; else if(prev)nvEl.value=prev;}
+  // Vista GENERAL: solo el resumen general (sin tabla individual)
+  if(_comSel.v==='general'){
+    var mesElG=document.getElementById('com-mes'); if(mesElG)mesElG.innerHTML=_COM_MESES.map(function(m,i){return '<option value="'+i+'"'+(i===_comSel.m?' selected':'')+'>'+m.charAt(0)+m.slice(1).toLowerCase()+'</option>';}).join('');
+    var anioElG=document.getElementById('com-anio'); if(anioElG){var cyg=(new Date()).getFullYear(),ysg='';for(var yg=cyg+1;yg>=cyg-4;yg--){ysg+='<option value="'+yg+'"'+(yg===_comSel.y?' selected':'')+'>'+yg+'</option>';}anioElG.innerHTML=ysg;}
+    var elG=document.getElementById('com-tabla'); if(elG)elG.innerHTML='';
+    renderComResumen();
+    return;
+  }
   var mesEl=document.getElementById('com-mes'); if(mesEl)mesEl.innerHTML=_COM_MESES.map(function(m,i){return '<option value="'+i+'"'+(i===_comSel.m?' selected':'')+'>'+m.charAt(0)+m.slice(1).toLowerCase()+'</option>';}).join('');
   var anioEl=document.getElementById('com-anio'); if(anioEl){var cy=(new Date()).getFullYear(),ys='';for(var y=cy+1;y>=cy-4;y--){ys+='<option value="'+y+'"'+(y===_comSel.y?' selected':'')+'>'+y+'</option>';}anioEl.innerHTML=ys;}
   var vs=_comItems();
