@@ -1969,13 +1969,14 @@ function _asisFechaVenta(v){return parseFecha(v.fechaVenta||v.fecha);}
 function _asisTotal(v){return (+v.totalObra||((+v.metros||0)*(+v.precio||0))||0);}
 function _asisPeriodo(t){
   var hoy=new Date(),y=hoy.getFullYear(),m=hoy.getMonth();
+  if(/historico|historial|desde (el )?(dia )?1|desde el inicio|desde el principio|desde siempre|de todos los tiempos|acumulado|en total|todo el tiempo|global/.test(t))return {y:null,m:null,all:true,label:'todo el historial'};
   if(/\bano\b|\banual\b|este ano|del ano|en el ano/.test(t))return {y:y,m:null,label:'el año '+y};
   if(/mes pasado|ultimo mes|mes anterior/.test(t)){var d=new Date(y,m-1,1);return {y:d.getFullYear(),m:d.getMonth(),label:_ASIS_MESES[d.getMonth()]};}
   for(var i=0;i<12;i++){if(t.indexOf(_ASIS_MESES[i])>=0)return {y:y,m:i,label:_ASIS_MESES[i]};}
   return {y:y,m:m,label:_ASIS_MESES[m]};
 }
-function _asisVentas(p){return (state.ventas||[]).filter(function(v){var d=_asisFechaVenta(v);if(!d||isNaN(d))return false;if(d.getFullYear()!==p.y)return false;return p.m===null||d.getMonth()===p.m;});}
-function _asisMovs(p){return (state.movimientos||[]).filter(function(mv){var d=parseFecha(mv.fecha);if(!d||isNaN(d))return false;if(d.getFullYear()!==p.y)return false;return p.m===null||d.getMonth()===p.m;});}
+function _asisVentas(p){return (state.ventas||[]).filter(function(v){if(p&&p.all)return true;var d=_asisFechaVenta(v);if(!d||isNaN(d))return false;if(d.getFullYear()!==p.y)return false;return p.m===null||d.getMonth()===p.m;});}
+function _asisMovs(p){return (state.movimientos||[]).filter(function(mv){if(p&&p.all)return true;var d=parseFecha(mv.fecha);if(!d||isNaN(d))return false;if(d.getFullYear()!==p.y)return false;return p.m===null||d.getMonth()===p.m;});}
 function _asisLunes(d){var x=new Date(d);var day=(x.getDay()+6)%7;x.setDate(x.getDate()-day);x.setHours(0,0,0,0);return x;}
 function _asisRango(t){
   var hoy=new Date(),h0=new Date(hoy.getFullYear(),hoy.getMonth(),hoy.getDate());
@@ -2015,10 +2016,10 @@ function asisResponder(texto){
   var t=_asisNorm(texto).trim();
   var hoy=new Date();
   if(!t||/^(hola|buenas|buen dia|buenos dias|buen día|hey|holis|que tal|menu|ayuda|opciones)\b/.test(t)){
-    return 'Preguntame cosas como:<br>• <b>obras de mañana</b><br>• <b>metros vendidos este mes</b><br>• <b>cuánto se facturó este mes</b><br>• <b>diseño más vendido</b><br>• <b>localidad más vendida</b><br>• <b>gasto en publicidad</b><br>• <b>ranking de vendedores</b><br>• <b>obras pendientes</b>';
+    return 'Preguntame cosas como:<br>• <b>obras de mañana</b><br>• <b>metros vendidos este mes</b><br>• <b>cuánto se facturó este mes</b><br>• <b>diseño más vendido</b><br>• <b>localidad más vendida</b><br>• <b>gasto en publicidad</b><br>• <b>ranking de vendedores</b><br>• <b>ranking histórico</b> (quién vendió más desde el inicio)<br>• <b>obras pendientes</b>';
   }
   // Memoria de contexto: si el mensaje es solo un período (sin tema), repite la última consulta
-  var _tienePeriodo=/semana|mes|ano|anual|manana|\bhoy\b|lunes|martes|miercoles|jueves|viernes|sabado|domingo|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre/.test(t);
+  var _tienePeriodo=/semana|mes|ano|anual|manana|\bhoy\b|lunes|martes|miercoles|jueves|viernes|sabado|domingo|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre|historico|historial|acumulado|siempre|en total/.test(t);
   var _tieneTema=/obra|placa|pilar|material|gorrito|\bpanel|insumo|metro|\bmts\b|diseno|modelo|localidad|zona|pueblo|ciudad|factur|vend|plata|peso|total|ingreso|publicidad|marketing|ranking|vendedor|gast|necesit|hace falta|se necesita/.test(t);
   if(!_tieneTema && _tienePeriodo && _asisCtx){ t = _asisCtx + ' ' + t; }
 
@@ -2098,14 +2099,17 @@ function asisResponder(texto){
     return 'En <b>'+p4.label+'</b> se gastó <b>'+fmt(tot)+'</b> en publicidad ('+mv.length+' gastos).';
   }
   // RANKING VENDEDORES
-  if(/vendedor|ranking|mejor vende|quien vendio/.test(t)){
+  if(/vendedor|ranking|mejor vende|quien vendio|vendio mas|mas vendio|historial de venta/.test(t)){
     _asisCtx='ranking';
     var p5=_asisPeriodo(t),vs5=_asisVentas(p5),porV={};
-    vs5.forEach(function(v){var n=v.vendedor||'Sin asignar';porV[n]=porV[n]||{t:0,m:0};porV[n].t+=_asisTotal(v);porV[n].m+=(+v.metros||0);});
+    vs5.forEach(function(v){var n=v.vendedor||'Sin asignar';porV[n]=porV[n]||{t:0,m:0,c:0};porV[n].t+=_asisTotal(v);porV[n].m+=(+v.metros||0);porV[n].c++;});
     var arrV=Object.keys(porV).map(function(k){return [k,porV[k]];}).sort(function(a,b){return b[1].t-a[1].t;});
     if(!arrV.length)return 'No hay ventas en '+p5.label+'.';
-    var out5='<b>Ranking de '+p5.label+':</b><br>';
-    arrV.slice(0,8).forEach(function(e,i){out5+='<br><b>'+(i+1)+')</b> '+e[0]+' — '+fmt(e[1].t)+' ('+e[1].m.toFixed(1)+' m)';});
+    var totV5=vs5.reduce(function(s,v){return s+_asisTotal(v);},0);
+    var out5='<b>Ranking — '+p5.label+'</b> ('+vs5.length+' obras · '+fmt(totV5)+'):<br>';
+    var medallas=['🥇','🥈','🥉'];
+    arrV.slice(0,10).forEach(function(e,i){out5+='<br>'+(medallas[i]||('<b>'+(i+1)+')</b>'))+' '+e[0]+' — <b>'+fmt(e[1].t)+'</b> · '+e[1].m.toFixed(1)+' m · '+e[1].c+' obra'+(e[1].c>1?'s':'');});
+    if(p5.all)out5+='<br><br><span style="opacity:.75">Es el acumulado desde el inicio. Pedime también "ranking de noviembre" o "ranking de este año".</span>';
     return out5;
   }
   // FACTURADO / VENDIDO
@@ -2136,7 +2140,7 @@ function asisAdd(html,who){
 function renderAsistente(){
   var c=document.getElementById('asis-msgs');if(c)c.innerHTML='';
   asisAdd('¡Hola! Soy tu asistente de HT Premoldeados 👋<br>Preguntame lo que quieras sobre obras y ventas.','bot');
-  var chips=['Obras de mañana','Placas y pilares de la semana próxima','Metros vendidos este mes','Cuánto se facturó este mes','Diseño más vendido','Localidad más vendida','Gasto en publicidad','Ranking de vendedores','Obras pendientes'];
+  var chips=['Obras de mañana','Placas y pilares de la semana próxima','Metros vendidos este mes','Cuánto se facturó este mes','Diseño más vendido','Localidad más vendida','Gasto en publicidad','Ranking de vendedores','Ranking histórico','Obras pendientes'];
   var ch=document.getElementById('asis-chips');
   if(ch)ch.innerHTML=chips.map(function(x){return '<button onclick="asisPreg(this.textContent)" style="background:#FDF3EF;color:#993C1D;border:1px solid #F0D0C0;border-radius:20px;padding:7px 13px;font-size:12.5px;font-weight:600;cursor:pointer">'+x+'</button>';}).join('');
   var inp=document.getElementById('asis-input');if(inp)setTimeout(function(){inp.focus();},60);

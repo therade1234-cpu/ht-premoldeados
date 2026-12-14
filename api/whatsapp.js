@@ -118,7 +118,7 @@ async function responder(texto, nombre) {
   // Saludo / presentación
   if (/^(hola|buenas|buen dia|buenos dias|hey|holis|que tal|como va|buenas tardes|buenas noches)\b/.test(t) || t === '' || /^(menu|ayuda|help|opciones|que puedo preguntar|que sabes)/.test(t)) {
     return hola + 'Soy el asistente de HT Premoldeados. Preguntame lo que quieras, por ejemplo:\n' +
-      '• *obras de hoy / de mañana*\n• *obras pendientes* / *obras de la semana*\n• *repasos de hoy* (se hacen 1 día antes de la obra)\n• *materiales de la semana próxima* (placas, pilares, gorritos)\n• *metros del mes* / *cuánto se facturó*\n• *comisión de Carla* / *comisiones del mes*\n• *cuánto vendió Iván*\n• *diseño más vendido* / *localidad más vendida*\n• *gasto en publicidad*\n• *ranking de vendedores*\n\nPodés nombrar un mes (ej: _facturado en noviembre_).';
+      '• *obras de hoy / de mañana*\n• *obras pendientes* / *obras de la semana*\n• *repasos de hoy* (se hacen 1 día antes de la obra)\n• *materiales de la semana próxima* (placas, pilares, gorritos)\n• *metros del mes* / *cuánto se facturó*\n• *comisión de Carla* / *comisiones del mes*\n• *cuánto vendió Iván*\n• *diseño más vendido* / *localidad más vendida*\n• *gasto en publicidad*\n• *ranking de vendedores* / *ranking histórico*\n\nPodés nombrar un mes (ej: _facturado en noviembre_).';
   }
 
   const d = await getData();
@@ -130,6 +130,7 @@ async function responder(texto, nombre) {
 
   // Período mencionado (mes) o, por defecto, el mes actual
   const per = periodoDe(t, hoy);
+  const esHist = /historico|historial|desde (el )?(dia )?1|desde el inicio|desde el principio|desde siempre|de todos los tiempos|acumulado|en total|todo el tiempo|siempre/.test(t);
   const esMes = (v) => { const f = parseFecha(v.fechaVenta || v.fecha); return f && f.getMonth() === per.m && f.getFullYear() === per.y; };
   const totalObraDe = (v) => (+v.totalObra || (+v.metros || 0) * (+v.precio || 0) || 0);
 
@@ -280,14 +281,15 @@ async function responder(texto, nombre) {
   }
 
   // --- RANKING DE VENDEDORES ---
-  if (/(ranking|vendedor|mejor)/.test(t)) {
-    const vs = ventas.filter(esMes);
+  if (/(ranking|vendedor|mejor|vendio mas|mas vendio|historial de venta)/.test(t)) {
+    const vs = esHist ? ventas.slice() : ventas.filter(esMes);
     const porVend = {};
-    vs.forEach(v => { const vd = COM_VEND.find(x => ventaEsDe(v, x)); const n = vd ? vd.n : (v.vendedor || 'Sin asignar'); porVend[n] = porVend[n] || { total: 0, metros: 0 }; porVend[n].total += totalObraDe(v); porVend[n].metros += (+v.metros || 0); });
-    const arr = Object.entries(porVend).sort((a, b) => b[1].total - a[1].total).slice(0, 8);
-    if (!arr.length) return 'Todavía no hay ventas este mes.';
-    let out = '*Ranking ' + per.label + ':*\n';
-    arr.forEach((e, i) => { out += (i + 1) + ') ' + e[0] + ' — ' + fmt(e[1].total) + ' (' + e[1].metros.toFixed(1) + ' m)\n'; });
+    vs.forEach(v => { const vd = COM_VEND.find(x => ventaEsDe(v, x)); const n = vd ? vd.n : (v.vendedor || 'Sin asignar'); porVend[n] = porVend[n] || { total: 0, metros: 0, c: 0 }; porVend[n].total += totalObraDe(v); porVend[n].metros += (+v.metros || 0); porVend[n].c++; });
+    const arr = Object.entries(porVend).sort((a, b) => b[1].total - a[1].total).slice(0, 10);
+    if (!arr.length) return esHist ? 'Todavía no hay ventas cargadas.' : 'Todavía no hay ventas este mes.';
+    const med = ['🥇', '🥈', '🥉'];
+    let out = esHist ? '*Ranking histórico (desde el inicio):*\n' : ('*Ranking ' + per.label + ':*\n');
+    arr.forEach((e, i) => { out += (med[i] || (i + 1) + ')') + ' ' + e[0] + ' — ' + fmt(e[1].total) + ' · ' + e[1].metros.toFixed(1) + ' m · ' + e[1].c + ' obra' + (e[1].c > 1 ? 's' : '') + '\n'; });
     return out.trim();
   }
 
@@ -300,7 +302,8 @@ async function responder(texto, nombre) {
     '• *comisión de Carla* / *comisiones del mes*\n' +
     '• *cuánto vendió Iván*\n' +
     '• *diseño más vendido* / *localidad más vendida*\n' +
-    '• *gasto en publicidad* / *ranking de vendedores*';
+    '• *gasto en publicidad* / *ranking de vendedores*\n' +
+    '• *ranking histórico* (quién vendió más desde el inicio)';
 }
 
 function ventas_validas(v) { return v.filter(x => x && typeof x === 'object'); }
