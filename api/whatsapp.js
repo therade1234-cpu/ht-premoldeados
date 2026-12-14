@@ -130,7 +130,9 @@ async function responder(texto, nombre) {
 
   // Período mencionado (mes) o, por defecto, el mes actual
   const per = periodoDe(t, hoy);
-  const esHist = /historico|historial|desde (el )?(dia )?1|desde el inicio|desde el principio|desde siempre|de todos los tiempos|acumulado|en total|todo el tiempo|siempre/.test(t);
+  const _explicPer = /enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre|semana|\bano\b|anual|este mes|mes pasado|mes anterior|del mes|este ano/.test(t);
+  const esHist = (/historico|historial|desde (el )?(dia )?1|desde el inicio|desde el principio|desde siempre|de todos los tiempos|acumulado|en total|todo el tiempo|siempre/.test(t))
+    || (/quien vendio|vendio mas|mas vendio|historial de venta/.test(t) && !_explicPer);
   const esMes = (v) => { const f = parseFecha(v.fechaVenta || v.fecha); return f && f.getMonth() === per.m && f.getFullYear() === per.y; };
   const totalObraDe = (v) => (+v.totalObra || (+v.metros || 0) * (+v.precio || 0) || 0);
 

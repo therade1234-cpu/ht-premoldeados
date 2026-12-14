@@ -2101,7 +2101,11 @@ function asisResponder(texto){
   // RANKING VENDEDORES
   if(/vendedor|ranking|mejor vende|quien vendio|vendio mas|mas vendio|historial de venta/.test(t)){
     _asisCtx='ranking';
-    var p5=_asisPeriodo(t),vs5=_asisVentas(p5),porV={};
+    // "quién vendió más" / "historial de ventas" => histórico por defecto (salvo que se nombre un mes/semana/año)
+    var _pideHist=/historico|historial|acumulado|desde|dia 1|quien vendio|vendio mas|mas vendio|de todos los tiempos|siempre|en total/.test(t);
+    var _explic=/enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre|semana|\bano\b|anual|este mes|mes pasado|mes anterior|del mes|este ano/.test(t);
+    var p5=(_pideHist && !_explic) ? {y:null,m:null,all:true,label:'todo el historial'} : _asisPeriodo(t);
+    var vs5=_asisVentas(p5),porV={};
     vs5.forEach(function(v){var n=v.vendedor||'Sin asignar';porV[n]=porV[n]||{t:0,m:0,c:0};porV[n].t+=_asisTotal(v);porV[n].m+=(+v.metros||0);porV[n].c++;});
     var arrV=Object.keys(porV).map(function(k){return [k,porV[k]];}).sort(function(a,b){return b[1].t-a[1].t;});
     if(!arrV.length)return 'No hay ventas en '+p5.label+'.';
