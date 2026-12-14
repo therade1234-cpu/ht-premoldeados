@@ -584,6 +584,7 @@ html[data-theme="dark"] .stk-pill.out{background:#3a1a18}
     </div>
   </div>
   <div id="home-resumen" style="width:100%;max-width:820px;margin:0 auto 20px"></div>
+  <div id="home-novedades" style="width:100%;max-width:820px;margin:0 auto 20px"></div>
   <div class="home-grid">
     <button class="home-btn rol-vendedor rol-admin" onclick="openPanel('ventas')">
       <div class="home-btn-icon-wrap">
@@ -1690,7 +1691,7 @@ const OC=['#D85A30','#E8744A','#993C1D','#F0997B','#BA7517','#5DCAA5','#7F77DD']
 const CAT_LABEL={obras:'Obras',senas:'Señas',publicidad:'Publicidad',sueldos:'Sueldos',fabrica:'Fábrica',materiales:'Materiales',vales:'Vales',fletes:'Fletes',ferreteria:'Ferretería',nafta:'Nafta',gastos_calle:'Gastos de calle',sueldos_oficina:'Sueldos oficina',pago_chicos_obra:'Pago semanal chicos de obra',nominas:'Nóminas',otro:'Otro'};
 
 // ---- PERSISTENCIA EN TIEMPO REAL (Vercel Edge Config) ----
-let state={ movimientos:[], ventas:[], vendedores:[], visitas:[], reparaciones:[], campanias:[], mktMedia:[], stock:[], produccion:[], fletesZonas:[], proveedores:[], comprasProv:[], comisiones:[], _deleted:[] };
+let state={ movimientos:[], ventas:[], vendedores:[], visitas:[], reparaciones:[], campanias:[], mktMedia:[], stock:[], produccion:[], fletesZonas:[], proveedores:[], comprasProv:[], comisiones:[], actividad:[], _deleted:[] };
 let _panelActivo = null;
 let _saving = false;
 let _lastSave = 0;
@@ -1782,7 +1783,9 @@ function applyData(data){
   state.proveedores=mergeArr(data.proveedores, state.proveedores, del);
   state.comprasProv=mergeArr(data.comprasProv, state.comprasProv, del);
   state.comisiones=mergeArr(data.comisiones, state.comisiones, del);
-  ensureIds(state.ventas);ensureIds(state.movimientos);ensureIds(state.visitas);ensureIds(state.reparaciones);ensureIds(state.campanias);ensureIds(state.mktMedia);ensureIds(state.stock);ensureIds(state.produccion);ensureIds(state.proveedores);ensureIds(state.comprasProv);ensureIds(state.comisiones);
+  state.actividad=mergeArr(data.actividad, state.actividad, del);
+  if((state.actividad||[]).length>200)state.actividad=state.actividad.sort(function(a,b){return (a.ts||'')<(b.ts||'')?-1:1;}).slice(-200);
+  ensureIds(state.ventas);ensureIds(state.movimientos);ensureIds(state.visitas);ensureIds(state.reparaciones);ensureIds(state.campanias);ensureIds(state.mktMedia);ensureIds(state.stock);ensureIds(state.produccion);ensureIds(state.proveedores);ensureIds(state.comprasProv);ensureIds(state.comisiones);ensureIds(state.actividad);
   if(Array.isArray(data.vendedores))state.vendedores=data.vendedores;
   if(Array.isArray(data.fletesZonas))state.fletesZonas=data.fletesZonas;
   if(fleteEnsureSeed()){ setTimeout(function(){ if(!_saving) saveState(); },300); }
@@ -1796,8 +1799,8 @@ function applyData(data){
   const sel=document.getElementById('v-vendedor');
   if(sel && !editando){const prev=sel.value;sel.innerHTML='<option value="">Seleccionar...</option>'+state.vendedores.map(function(v){return'<option value="'+v.nombre+'">'+v.nombre+'</option>';}).join('');if(prev)sel.value=prev;}
   // Solo re-renderizar si algo cambió y el usuario NO está tipeando (evita borrar lo que está escribiendo)
-  var snap=JSON.stringify([state.ventas,state.movimientos,state.visitas,state.reparaciones,state.campanias,state.mktMedia,state.stock,state.produccion,state.vendedores,nomPlanilla]);
-  if(snap!==_lastSnapshot && !editando){_lastSnapshot=snap;renderPanelActivo();if(typeof renderResumenDia==='function')renderResumenDia(rolActual);}
+  var snap=JSON.stringify([state.ventas,state.movimientos,state.visitas,state.reparaciones,state.campanias,state.mktMedia,state.stock,state.produccion,state.vendedores,nomPlanilla,state.actividad]);
+  if(snap!==_lastSnapshot && !editando){_lastSnapshot=snap;renderPanelActivo();if(typeof renderResumenDia==='function')renderResumenDia(rolActual);if(typeof renderNovedades==='function')renderNovedades(rolActual);}
 }
 
 let _saveRetry=0;
@@ -1821,7 +1824,7 @@ async function saveState(){
   _pendingSave = false;
   let _ok=false, _reSave=false;
   try {
-    ensureIds(state.ventas);ensureIds(state.movimientos);ensureIds(state.visitas);ensureIds(state.reparaciones);ensureIds(state.campanias);ensureIds(state.mktMedia);ensureIds(state.stock);ensureIds(state.produccion);ensureIds(state.proveedores);ensureIds(state.comprasProv);ensureIds(state.comisiones);
+    ensureIds(state.ventas);ensureIds(state.movimientos);ensureIds(state.visitas);ensureIds(state.reparaciones);ensureIds(state.campanias);ensureIds(state.mktMedia);ensureIds(state.stock);ensureIds(state.produccion);ensureIds(state.proveedores);ensureIds(state.comprasProv);ensureIds(state.comisiones);ensureIds(state.actividad);
     // 1) Traer lo último del servidor y COMBINARLO (no pisar cambios de otros dispositivos)
     try {
       const rg = await fetch('/api/data', { cache:'no-store' });
@@ -1840,13 +1843,14 @@ async function saveState(){
         state.proveedores = mergeArr(remote.proveedores, state.proveedores, state._deleted);
         state.comprasProv = mergeArr(remote.comprasProv, state.comprasProv, state._deleted);
         state.comisiones = mergeArr(remote.comisiones, state.comisiones, state._deleted);
+        state.actividad = mergeArr(remote.actividad, state.actividad, state._deleted);
       }
     } catch(e){}
     // 2) Escribir el resultado combinado
     const r = await fetch('/api/data', {
       method:'POST',
       headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ movimientos: state.movimientos, ventas: state.ventas, vendedores: state.vendedores, fletesZonas: state.fletesZonas, nomPlanilla: (_nomDirty ? nomPlanilla : undefined), visitas: state.visitas, reparaciones: state.reparaciones, campanias: state.campanias, mktMedia: state.mktMedia, stock: state.stock, produccion: state.produccion, proveedores: state.proveedores, comprasProv: state.comprasProv, comisiones: state.comisiones, _deleted: state._deleted })
+      body: JSON.stringify({ movimientos: state.movimientos, ventas: state.ventas, vendedores: state.vendedores, fletesZonas: state.fletesZonas, nomPlanilla: (_nomDirty ? nomPlanilla : undefined), visitas: state.visitas, reparaciones: state.reparaciones, campanias: state.campanias, mktMedia: state.mktMedia, stock: state.stock, produccion: state.produccion, proveedores: state.proveedores, comprasProv: state.comprasProv, comisiones: state.comisiones, actividad: state.actividad, _deleted: state._deleted })
     });
     const result = await r.json();
     if(!result.ok) {
@@ -1865,7 +1869,7 @@ async function saveState(){
     console.error('Error de red al guardar:', e);
   } finally {
     _saving = false;
-    _lastSnapshot=JSON.stringify([state.ventas,state.movimientos,state.visitas,state.reparaciones,state.campanias,state.mktMedia,state.stock,state.produccion,state.vendedores,nomPlanilla]);
+    _lastSnapshot=JSON.stringify([state.ventas,state.movimientos,state.visitas,state.reparaciones,state.campanias,state.mktMedia,state.stock,state.produccion,state.vendedores,nomPlanilla,state.actividad]);
     renderPanelActivo();
     if(_pendingSave){ _saveRetry=0; saveState(); }
     else if((!_ok || _reSave) && _saveRetry<5){
@@ -2631,6 +2635,48 @@ function renderResumenDia(rol){
   }
   el.innerHTML=out;
 }
+// ====== NOVEDADES / NOTIFICACIONES (admin) ======
+function logActividad(accion,obra){
+  try{
+    state.actividad=state.actividad||[];
+    state.actividad.push(touch({ts:new Date().toISOString(),rol:(typeof rolActual!=='undefined'?rolActual:''),accion:accion,cliente:((obra&&obra.cliente)||'sin nombre'),vendedor:((obra&&obra.vendedor)||''),fecha:((obra&&obra.fecha)||'')}));
+    if(state.actividad.length>200)state.actividad=state.actividad.slice(-200);
+  }catch(e){}
+}
+function _novHace(ts){
+  var d=new Date(ts); if(isNaN(d))return '';
+  var s=Math.floor((Date.now()-d.getTime())/1000);
+  if(s<60)return 'recién'; var m=Math.floor(s/60);
+  if(m<60)return 'hace '+m+' min'; var h=Math.floor(m/60);
+  if(h<24)return 'hace '+h+' h'; var dd=Math.floor(h/24);
+  return 'hace '+dd+' día'+(dd>1?'s':'');
+}
+function marcarNovedadesLeidas(){ _lset('ht-nov-visto',new Date().toISOString()); renderNovedades(rolActual); }
+function renderNovedades(rol){
+  var el=document.getElementById('home-novedades'); if(!el)return;
+  if(rol!=='admin'){el.style.display='none';el.innerHTML='';return;}
+  el.style.display='';
+  var acts=(state.actividad||[]).slice().sort(function(a,b){return (b.ts||'')<(a.ts||'')?-1:1;});
+  var visto=_lget('ht-nov-visto','');
+  var noLeidas=acts.filter(function(a){return (a.ts||'')>visto;}).length;
+  if(!acts.length){ el.innerHTML='<div style="background:var(--or-bg);border:1px solid var(--or-l);border-radius:16px;padding:14px 18px;font-size:13px;color:#777" class="resumen-card">🔔 <b>Novedades</b><br><span style="color:#999">Todavía no hay cambios registrados. Cuando los vendedores creen, editen o borren obras, vas a verlo acá.</span></div>'; return; }
+  var iconos={'creó':'🆕','editó':'✏️','borró':'🗑️','movió de fecha':'📅'};
+  var items=acts.slice(0,10).map(function(a){
+    var nueva=(a.ts||'')>visto;
+    var quien=a.vendedor?('<b>'+a.vendedor+'</b>'):(a.rol==='vendedor'?'Un vendedor':(a.rol||'alguien'));
+    var ic=iconos[a.accion]||'•';
+    return '<div style="display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--or-l)">'+
+      '<span style="font-size:16px;line-height:1.3">'+ic+'</span>'+
+      '<div style="flex:1;font-size:13px;line-height:1.4"><span>'+quien+' '+a.accion+' la obra de <b>'+(a.cliente||'s/n').replace(/</g,'&lt;')+'</b>'+(a.fecha?(' <span style="color:#888">('+a.fecha.split("-").reverse().join("/")+')</span>'):'')+'</span><div style="font-size:11px;color:#999;margin-top:1px">'+_novHace(a.ts)+(a.rol?(' · '+a.rol):'')+'</div></div>'+
+      (nueva?'<span style="width:9px;height:9px;border-radius:50%;background:#D85A30;flex-shrink:0;margin-top:5px"></span>':'')+
+    '</div>';
+  }).join('');
+  el.innerHTML='<div class="resumen-card" style="background:var(--or-bg);border:1px solid var(--or-l);border-radius:16px;padding:14px 18px">'+
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">'+
+      '<div style="font-weight:800;color:var(--or-d);font-size:15px">🔔 Novedades'+(noLeidas>0?(' <span style="background:#D85A30;color:#fff;font-size:12px;padding:1px 8px;border-radius:999px;vertical-align:middle">'+noLeidas+' nueva'+(noLeidas>1?'s':'')+'</span>'):'')+'</div>'+
+      (noLeidas>0?'<span onclick="marcarNovedadesLeidas()" style="font-size:12px;color:#888;cursor:pointer">marcar como leídas</span>':'')+
+    '</div>'+items+'</div>';
+}
 function setMiVendedor(){var s=document.getElementById('mivend-sel');if(s&&s.value){_lset('ht-mivendedor',s.value);renderResumenDia(rolActual);}}
 function cambiarMiVendedor(){_lset('ht-mivendedor','');renderResumenDia(rolActual);}
 function editarMetas(){var v=document.getElementById('metas-view'),e=document.getElementById('metas-empty'),ed=document.getElementById('metas-edit'),t=document.getElementById('metas-txt');if(!ed)return;if(v)v.style.display='none';if(e)e.style.display='none';ed.style.display='';if(t){t.value=_lget('ht-metas-'+_lget('ht-mivendedor',''),'');t.focus();}}
@@ -2642,6 +2688,7 @@ function aplicarRolBotones(rol){
   });
   construirHome(rol);
   renderResumenDia(rol);
+  renderNovedades(rol);
   var ab=document.getElementById('home-asis-bar');
   if(ab)ab.style.display=(rol==='admin'&&(typeof ajuste!=='function'||ajuste('asisbar')))?'':'none';
   var sl=document.getElementById('home-asis-saludo');
@@ -5561,6 +5608,7 @@ async function borrarObra(fechaStr,idx){
   const ok=await showConfirm('¿Borrar obra?','Se eliminará la obra de '+(obra.cliente||'este cliente')+'. Esta acción no se puede deshacer.');
   if(!ok)return;
   const globalIdx=state.ventas.indexOf(obra);
+  logActividad('borró',obra);
   tombstone(obra);
   if(globalIdx!==-1)state.ventas.splice(globalIdx,1);
   saveState();
@@ -5664,6 +5712,7 @@ async function guardarEdicion(){
   obra.sena=gn('edit-sena');
   obra.resta=gn('edit-resta');
   touch(obra); // marca la obra como modificada AHORA -> el cambio se propaga a los demás dispositivos
+  logActividad('editó',obra);
   if(state.ventas.indexOf(obra)===-1)state.ventas.push(obra); // por si el polling reemplazó el array
   const nombreCli=obra.cliente||'cliente';
   cerrarModalEditar();
@@ -5707,6 +5756,7 @@ function confirmarFecha(){
   // Mutar el objeto por REFERENCIA (robusto: el polling reemplaza el array y los índices quedan viejos)
   obra.fecha=nuevaFecha;
   touch(obra); // marca el movimiento de fecha como el cambio más reciente -> no vuelve al lugar viejo
+  logActividad('movió de fecha',obra);
   if(state.ventas.indexOf(obra)===-1)state.ventas.push(obra); // por si el array fue reemplazado
   saveState();
   const parts=nuevaFecha.split('-');
@@ -5823,6 +5873,7 @@ async function cargarVenta(){
   const placasReja=parseInt(document.getElementById('v-placas-reja').value)||0;
   if(!vend||!cliente||!metros||!fecha){alert('Completá al menos: vendedor, cliente, metros y fecha');return;}
   state.ventas.push(touch({vendedor:vend,origen,cliente,tel,fecha,fechaVenta,localidad:loc,direccion:dir,metros,altura,diseno:dis,distribucion:dist,desmonte,encadenado:enc,gorros:gor,columnas:col,agua,luz,detalle,flete,precio,totalObra,sena,resta,material:'Cerco',placasReja}));
+  logActividad('creó',{cliente:cliente,vendedor:vend,fecha:fecha});
   const vendSel=document.getElementById('v-vendedor');
   const vendGuardado=vendSel?vendSel.value:'';
   // limpiar
