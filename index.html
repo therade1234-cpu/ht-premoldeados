@@ -2636,10 +2636,10 @@ function renderResumenDia(rol){
   el.innerHTML=out;
 }
 // ====== NOVEDADES / NOTIFICACIONES (admin) ======
-function logActividad(accion,obra){
+function logActividad(accion,obra,cambios){
   try{
     state.actividad=state.actividad||[];
-    state.actividad.push(touch({ts:new Date().toISOString(),rol:(typeof rolActual!=='undefined'?rolActual:''),accion:accion,cliente:((obra&&obra.cliente)||'sin nombre'),vendedor:((obra&&obra.vendedor)||''),fecha:((obra&&obra.fecha)||'')}));
+    state.actividad.push(touch({ts:new Date().toISOString(),rol:(typeof rolActual!=='undefined'?rolActual:''),accion:accion,cliente:((obra&&obra.cliente)||'sin nombre'),vendedor:((obra&&obra.vendedor)||''),fecha:((obra&&obra.fecha)||''),cambios:((cambios&&cambios.length)?cambios.slice(0,25):undefined)}));
     if(state.actividad.length>200)state.actividad=state.actividad.slice(-200);
   }catch(e){}
 }
@@ -2652,6 +2652,8 @@ function _novHace(ts){
   return 'hace '+dd+' día'+(dd>1?'s':'');
 }
 function marcarNovedadesLeidas(){ _lset('ht-nov-visto',new Date().toISOString()); renderNovedades(rolActual); }
+var _novOpen={};
+function _novToggle(id){ _novOpen[id]=!_novOpen[id]; renderNovedades(rolActual); }
 function renderNovedades(rol){
   var el=document.getElementById('home-novedades'); if(!el)return;
   if(rol!=='admin'){el.style.display='none';el.innerHTML='';return;}
@@ -2665,10 +2667,24 @@ function renderNovedades(rol){
     var nueva=(a.ts||'')>visto;
     var quien=a.vendedor?('<b>'+a.vendedor+'</b>'):(a.rol==='vendedor'?'Un vendedor':(a.rol||'alguien'));
     var ic=iconos[a.accion]||'•';
-    return '<div style="display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--or-l)">'+
-      '<span style="font-size:16px;line-height:1.3">'+ic+'</span>'+
-      '<div style="flex:1;font-size:13px;line-height:1.4"><span>'+quien+' '+a.accion+' la obra de <b>'+(a.cliente||'s/n').replace(/</g,'&lt;')+'</b>'+(a.fecha?(' <span style="color:#888">('+a.fecha.split("-").reverse().join("/")+')</span>'):'')+'</span><div style="font-size:11px;color:#999;margin-top:1px">'+_novHace(a.ts)+(a.rol?(' · '+a.rol):'')+'</div></div>'+
-      (nueva?'<span style="width:9px;height:9px;border-radius:50%;background:#D85A30;flex-shrink:0;margin-top:5px"></span>':'')+
+    var tieneDet=(a.cambios&&a.cambios.length)||a.accion==='creó'||a.accion==='borró';
+    var abierto=_novOpen[a.id];
+    var detalle='';
+    if(abierto){
+      var body='';
+      if(a.cambios&&a.cambios.length){
+        body=a.cambios.map(function(c){var p=c.split(': ');var campo=p.shift();return '<div style="padding:3px 0"><b>'+campo+':</b> '+p.join(': ').replace(/→/g,'<span style="color:#D85A30">→</span>')+'</div>';}).join('');
+      }else if(a.accion==='editó'){ body='<div style="color:#999">Se guardó sin cambios en los datos.</div>'; }
+      else if(a.accion==='creó'){ body='<div>Se cargó una obra nueva para <b>'+(a.cliente||'s/n').replace(/</g,'&lt;')+'</b>'+(a.fecha?(' el '+a.fecha.split("-").reverse().join("/")):'')+'.</div>'; }
+      else if(a.accion==='borró'){ body='<div>Se borró la obra de <b>'+(a.cliente||'s/n').replace(/</g,'&lt;')+'</b>.</div>'; }
+      detalle='<div style="margin-top:6px;margin-left:26px;background:rgba(0,0,0,.04);border-radius:8px;padding:8px 10px;font-size:12.5px;line-height:1.5">'+body+'</div>';
+    }
+    return '<div style="border-top:1px solid var(--or-l)">'+
+      '<div onclick="'+(tieneDet?'_novToggle(\''+a.id+'\')':'')+'" style="display:flex;gap:10px;align-items:flex-start;padding:9px 0;'+(tieneDet?'cursor:pointer':'')+'">'+
+        '<span style="font-size:16px;line-height:1.3">'+ic+'</span>'+
+        '<div style="flex:1;font-size:13px;line-height:1.4"><span>'+quien+' '+a.accion+' la obra de <b>'+(a.cliente||'s/n').replace(/</g,'&lt;')+'</b>'+(a.fecha?(' <span style="color:#888">('+a.fecha.split("-").reverse().join("/")+')</span>'):'')+'</span>'+(tieneDet?(' <span style="color:var(--or);font-size:11px;font-weight:700">'+(abierto?'▲ ocultar':'▼ ver qué cambió')+'</span>'):'')+'<div style="font-size:11px;color:#999;margin-top:1px">'+_novHace(a.ts)+(a.rol?(' · '+a.rol):'')+'</div></div>'+
+        (nueva?'<span style="width:9px;height:9px;border-radius:50%;background:#D85A30;flex-shrink:0;margin-top:5px"></span>':'')+
+      '</div>'+detalle+
     '</div>';
   }).join('');
   el.innerHTML='<div class="resumen-card" style="background:var(--or-bg);border:1px solid var(--or-l);border-radius:16px;padding:14px 18px">'+
@@ -5682,6 +5698,9 @@ async function guardarEdicion(){
   if(!_editObraCtx)return;
   // Usar la REFERENCIA directa al objeto editado (estable ante el polling que reemplaza el array)
   const obra=_editObraCtx;
+  // Guardar valores ANTERIORES para detectar qué cambió (notificaciones)
+  var _camposNov={vendedor:'Vendedor',origen:'Origen',cliente:'Cliente',tel:'Teléfono',localidad:'Localidad',direccion:'Dirección',fecha:'Fecha de obra',fechaVenta:'Fecha de venta',metros:'Metros',altura:'Altura',diseno:'Diseño',distribucion:'Distribución',encadenado:'Encadenado',gorros:'Gorros',columnas:'Columnas',desmonte:'Desmonte',agua:'Agua',luz:'Luz',detalle:'Detalle',flete:'Flete',precio:'Precio',totalObra:'Total obra',sena:'Seña',resta:'Resta'};
+  var _antesNov={}; for(var _kN in _camposNov){_antesNov[_kN]=obra[_kN];}
   tombstoneSig(obra); // marca la versión ANTERIOR como borrada (evita que reaparezca duplicada al editar)
   const g=(id)=>{const el=document.getElementById(id);return el?el.value:'';};
   const gn=(id)=>parseFloat((g(id)||'0').replace(/\./g,'').replace(',','.'))||0;
@@ -5711,8 +5730,21 @@ async function guardarEdicion(){
   obra.totalObra=gn('edit-total-obra');
   obra.sena=gn('edit-sena');
   obra.resta=gn('edit-resta');
+  // Detectar qué campos cambiaron (para el detalle de la notificación)
+  var _cambiosNov=[]; var _moneyNov={flete:1,precio:1,totalObra:1,sena:1,resta:1};
+  for(var _kN2 in _camposNov){
+    var _a=_antesNov[_kN2], _b=obra[_kN2];
+    var _same;
+    if(_moneyNov[_kN2]||_kN2==='metros'){_same=((+_a||0)===(+_b||0));}
+    else{_same=(_a===_b)||(((_a==null||_a==='')&&(_b==null||_b===''))); }
+    if(!_same){
+      var _fa=_moneyNov[_kN2]?fmt(+_a||0):((_a===''||_a==null)?'—':_a);
+      var _fb=_moneyNov[_kN2]?fmt(+_b||0):((_b===''||_b==null)?'—':_b);
+      _cambiosNov.push(_camposNov[_kN2]+': '+_fa+' → '+_fb);
+    }
+  }
   touch(obra); // marca la obra como modificada AHORA -> el cambio se propaga a los demás dispositivos
-  logActividad('editó',obra);
+  logActividad('editó',obra,_cambiosNov);
   if(state.ventas.indexOf(obra)===-1)state.ventas.push(obra); // por si el polling reemplazó el array
   const nombreCli=obra.cliente||'cliente';
   cerrarModalEditar();
@@ -5751,12 +5783,13 @@ function confirmarFecha(){
   if(!nuevaFecha){errEl.textContent='Por favor seleccioná una fecha.';return;}
   if(nuevaFecha===_moverObraCtx.fechaStr){errEl.textContent='La fecha es la misma que la actual.';return;}
   const obra=_moverObraCtx.obra;
+  const _fechaVieja=_moverObraCtx.fechaStr;
   cerrarModalFecha();
   if(!obra)return;
   // Mutar el objeto por REFERENCIA (robusto: el polling reemplaza el array y los índices quedan viejos)
   obra.fecha=nuevaFecha;
   touch(obra); // marca el movimiento de fecha como el cambio más reciente -> no vuelve al lugar viejo
-  logActividad('movió de fecha',obra);
+  logActividad('movió de fecha',obra,['Fecha de obra: '+(_fechaVieja||'—').split('-').reverse().join('/')+' → '+(nuevaFecha||'—').split('-').reverse().join('/')]);
   if(state.ventas.indexOf(obra)===-1)state.ventas.push(obra); // por si el array fue reemplazado
   saveState();
   const parts=nuevaFecha.split('-');
