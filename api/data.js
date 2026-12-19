@@ -153,6 +153,20 @@ module.exports = async function handler(req, res) {
         _deleted: deleted,
       };
 
+      // 3.5) ESCUDO ANTI-BORRADO: si la base YA tenía datos y el resultado combinado
+      //      quedaría vacío (o casi), se RECHAZA el guardado. Evita que un dispositivo
+      //      con el estado en cero (o con tombstones de todo) borre toda la información.
+      const _hadData = (existing.ventas || []).length + (existing.movimientos || []).length;
+      const _nowData = merged.ventas.length + merged.movimientos.length;
+      if (_hadData >= 20 && _nowData === 0) {
+        return res.status(409).json({ ok: false, error: 'Guardado rechazado: dejaría la base vacía (protección anti-borrado).', skipped: true, hadData: _hadData });
+      }
+      // También frena un colapso brusco: si antes había muchas obras y de golpe
+      // quedarían menos del 20%, se rechaza (probable borrado masivo accidental).
+      if ((existing.ventas || []).length >= 50 && merged.ventas.length < (existing.ventas || []).length * 0.2) {
+        return res.status(409).json({ ok: false, error: 'Guardado rechazado: caída brusca de obras (protección anti-borrado).', skipped: true, antes: (existing.ventas || []).length, despues: merged.ventas.length });
+      }
+
       // 4) Guardar el resultado combinado. Además dejamos un backup del estado ANTERIOR
       //    (un solo archivo, se pisa cada vez) como red de seguridad de "un paso atrás".
       //    GitHub además conserva el historial completo de revisiones del gist.
