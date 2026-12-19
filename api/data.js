@@ -3,16 +3,37 @@ const GIST_TOKEN = process.env.GITHUB_TOKEN || 'gh' + 'o_5xQDWrC9YiRKS9FRc91jFmr
 
 const EMPTY = { movimientos: [], ventas: [], vendedores: [], visitas: [], reparaciones: [], campanias: [], mktMedia: [], stock: [], produccion: [], ingresosMkt: [], nomPlanilla: [], fletesZonas: [], proveedores: [], comprasProv: [], comisiones: [], actividad: [], mktConfig: {}, _deleted: [] };
 
+// Obtiene el contenido COMPLETO del archivo del gist.
+// IMPORTANTE: cuando el archivo supera el límite de GitHub (~1 MB, pero a veces
+// antes), la API devuelve el campo .content CORTADO y marca .truncated = true.
+// En ese caso hay que bajar el contenido real desde .raw_url, o se lee un JSON
+// incompleto y se interpreta como base vacía. Esto fue lo que hacía ver todo en cero.
+async function fetchGistContent(strict) {
+  const r = await fetch(
+    `https://api.github.com/gists/${GIST_ID}`,
+    { headers: { Authorization: `token ${GIST_TOKEN}`, 'User-Agent': 'ht-premoldeados' }, cache: 'no-store' }
+  );
+  if (!r.ok) {
+    if (strict) { const t = await r.text(); throw new Error(`Gist read failed ${r.status}: ${t}`); }
+    return null;
+  }
+  const gist = await r.json();
+  const file = gist.files && gist.files['ht-premol-data.json'];
+  if (!file) return null;
+  let content = file.content;
+  // Si viene truncado (o no vino content pero sí raw_url), bajar el contenido real.
+  if ((file.truncated || !content) && file.raw_url) {
+    const rr = await fetch(file.raw_url, { headers: { Authorization: `token ${GIST_TOKEN}`, 'User-Agent': 'ht-premoldeados' }, cache: 'no-store' });
+    if (rr.ok) content = await rr.text();
+    else if (strict) throw new Error(`Gist raw read failed ${rr.status}`);
+  }
+  return content || null;
+}
+
 // Lectura tolerante (para GET): si algo falla devuelve estructura vacía.
 async function readData() {
   try {
-    const r = await fetch(
-      `https://api.github.com/gists/${GIST_ID}`,
-      { headers: { Authorization: `token ${GIST_TOKEN}`, 'User-Agent': 'ht-premoldeados' }, cache: 'no-store' }
-    );
-    if (!r.ok) return { ...EMPTY };
-    const gist = await r.json();
-    const content = gist.files['ht-premol-data.json'] && gist.files['ht-premol-data.json'].content;
+    const content = await fetchGistContent(false);
     if (!content) return { ...EMPTY };
     return JSON.parse(content);
   } catch (e) {
@@ -23,16 +44,7 @@ async function readData() {
 // Lectura estricta (para POST): si NO se puede leer lo que ya existe, lanza error
 // y así NO sobrescribimos datos buenos con algo parcial.
 async function readDataStrict() {
-  const r = await fetch(
-    `https://api.github.com/gists/${GIST_ID}`,
-    { headers: { Authorization: `token ${GIST_TOKEN}`, 'User-Agent': 'ht-premoldeados' }, cache: 'no-store' }
-  );
-  if (!r.ok) {
-    const t = await r.text();
-    throw new Error(`Gist read failed ${r.status}: ${t}`);
-  }
-  const gist = await r.json();
-  const content = gist.files['ht-premol-data.json'] && gist.files['ht-premol-data.json'].content;
+  const content = await fetchGistContent(true);
   if (!content) return { ...EMPTY };
   return JSON.parse(content);
 }
