@@ -790,16 +790,19 @@ html[data-theme="dark"] .stk-pill.out{background:#3a1a18}
       <div class="form-group" style="margin:0"><label class="form-label">Mes</label><select id="com-mes" onchange="comSelMes(this.value)"></select></div>
       <div class="form-group" style="margin:0"><label class="form-label">Año</label><select id="com-anio" onchange="comSelAnio(this.value)"></select></div>
     </div>
-    <div style="font-size:12px;color:#666;background:#F4F4F4;border-radius:8px;padding:8px 12px;margin-bottom:14px">La comisión se calcula sola según lo facturado: desde $12M → 2% · $17M → 3% · $22M → 4% · $27M → 5% · $32M → 6%. Menos de $12M no comisiona.</div>
+    <div style="font-size:12px;color:#666;background:#F4F4F4;border-radius:8px;padding:8px 12px;margin-bottom:14px">La comisión se calcula sola sobre lo facturado <b>sin el flete</b>: desde $12M → 2% · $17M → 3% · $22M → 4% · $27M → 5% · $32M → 6%. Menos de $12M no comisiona. Cada obra cuenta en el mes de su <b>fecha de venta</b>.</div>
     <div class="card" style="margin-bottom:16px">
       <div class="card-title">Agregar obra</div>
       <div class="form-group" style="margin-bottom:8px"><label class="form-label">Vendedor</label><select id="com-n-vend"></select></div>
       <div style="display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px">
         <div class="form-group" style="margin-bottom:8px"><label class="form-label">Metros vendidos</label><input type="text" id="com-n-med" placeholder="Ej: 40 x 2" /></div>
         <div class="form-group" style="margin-bottom:8px"><label class="form-label">Valor de la obra ($)</label><input type="text" id="com-n-valor" placeholder="0" /></div>
-        <div class="form-group" style="margin-bottom:8px"><label class="form-label">Fecha de venta</label><input type="date" id="com-n-fecha" /></div>
+        <div class="form-group" style="margin-bottom:8px"><label class="form-label">Flete ($)</label><input type="text" id="com-n-flete" placeholder="0" /></div>
       </div>
-      <div class="form-group" style="margin-bottom:8px"><label class="form-label">Detalle (opcional)</label><input type="text" id="com-n-det" placeholder="Ej: con portón · con pintura · reja premium" /></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <div class="form-group" style="margin-bottom:8px"><label class="form-label">Fecha de venta</label><input type="date" id="com-n-fecha" /></div>
+        <div class="form-group" style="margin-bottom:8px"><label class="form-label">Detalle (opcional)</label><input type="text" id="com-n-det" placeholder="Ej: con portón · reja premium" /></div>
+      </div>
       <div style="display:flex;gap:8px"><button id="com-add-btn" class="btn-primary" style="flex:1" onclick="comAgregar()">Agregar a la lista</button><button id="com-cancel-btn" onclick="comCancelarEdit()" style="display:none;padding:0 16px;border:1.5px solid #DDD;background:#fff;border-radius:8px;cursor:pointer;font-family:inherit">Cancelar</button></div>
     </div>
     <div id="com-tabla"></div>
@@ -2349,8 +2352,13 @@ function comSelVend(k){_comSel.v=k;renderComisiones();}
 function comSelMes(m){_comSel.m=+m;renderComisiones();}
 function comSelAnio(y){_comSel.y=+y;renderComisiones();}
 function _comMetros(med){var m=(med||'').toString().replace(',','.').match(/[0-9]+(\.[0-9]+)?/);return m?parseFloat(m[0]):0;}
+// Base de comisión de una obra = valor MENOS el flete (nunca negativo).
+function _comNeto(c){return Math.max(0,(+c.valor||0)-(+c.flete||0));}
+// Mes/año en que cuenta la obra: según su FECHA DE VENTA; si no tiene fecha, usa el mes cargado.
+function _comMY(c){var d=parseFecha(c.fecha);if(d&&!isNaN(d))return {m:d.getMonth(),y:d.getFullYear()};return {m:+c.mes,y:+c.anio};}
+function _comEnMes(c){var my=_comMY(c);return my.m===_comSel.m&&my.y===_comSel.y;}
 function _comItems(){
-  return (state.comisiones||[]).filter(function(c){return c.vend===_comSel.v&&(+c.mes)===_comSel.m&&(+c.anio)===_comSel.y;})
+  return (state.comisiones||[]).filter(function(c){return c.vend===_comSel.v&&_comEnMes(c);})
     .sort(function(a,b){return parseFecha(a.fecha)-parseFecha(b.fecha);});
 }
 var _comEditId=null;
@@ -2358,19 +2366,22 @@ function comAgregar(){
   var vend=(document.getElementById('com-n-vend').value||'').trim();
   var med=(document.getElementById('com-n-med').value||'').trim();
   var valor=parseMonto(document.getElementById('com-n-valor').value);
+  var flete=parseMonto(document.getElementById('com-n-flete').value);
   var fecha=document.getElementById('com-n-fecha').value||'';
   var det=(document.getElementById('com-n-det').value||'').trim();
   if(!vend){alert('Elegí el vendedor de la obra.');return;}
   if(!med&&!valor){alert('Cargá al menos los metros y el valor de la obra.');return;}
+  // El mes/año se toma de la FECHA DE VENTA; si no se cargó, queda el mes seleccionado.
+  var _md=parseFecha(fecha); var _m=(_md&&!isNaN(_md))?_md.getMonth():_comSel.m; var _a=(_md&&!isNaN(_md))?_md.getFullYear():_comSel.y;
   state.comisiones=state.comisiones||[];
   if(_comEditId){
     var it=state.comisiones.find(function(c){return c.id===_comEditId;});
-    if(it){it.vend=vend;it.med=med;it.valor=valor;it.fecha=fecha;it.det=det;touch(it);}
+    if(it){it.vend=vend;it.med=med;it.valor=valor;it.flete=flete;it.fecha=fecha;it.det=det;it.mes=_m;it.anio=_a;touch(it);}
     _comEditId=null;
   }else{
-    state.comisiones.push(touch({vend:vend,mes:_comSel.m,anio:_comSel.y,med:med,valor:valor,fecha:fecha,det:det,estado:'pendiente'}));
+    state.comisiones.push(touch({vend:vend,mes:_m,anio:_a,med:med,valor:valor,flete:flete,fecha:fecha,det:det,estado:'pendiente'}));
   }
-  document.getElementById('com-n-med').value='';document.getElementById('com-n-valor').value='';document.getElementById('com-n-fecha').value='';document.getElementById('com-n-det').value='';
+  document.getElementById('com-n-med').value='';document.getElementById('com-n-valor').value='';document.getElementById('com-n-flete').value='';document.getElementById('com-n-fecha').value='';document.getElementById('com-n-det').value='';
   var b=document.getElementById('com-add-btn');if(b)b.textContent='Agregar a la lista';
   var cb=document.getElementById('com-cancel-btn');if(cb)cb.style.display='none';
   saveState();renderComisiones();
@@ -2381,6 +2392,7 @@ function comEditar(id){
   var nv=document.getElementById('com-n-vend');if(nv)nv.value=it.vend||'';
   document.getElementById('com-n-med').value=it.med||'';
   document.getElementById('com-n-valor').value=it.valor||'';
+  document.getElementById('com-n-flete').value=it.flete||'';
   document.getElementById('com-n-fecha').value=it.fecha||'';
   document.getElementById('com-n-det').value=it.det||'';
   var b=document.getElementById('com-add-btn');if(b)b.textContent='Guardar cambios';
@@ -2389,7 +2401,7 @@ function comEditar(id){
 }
 function comCancelarEdit(){
   _comEditId=null;
-  document.getElementById('com-n-med').value='';document.getElementById('com-n-valor').value='';document.getElementById('com-n-fecha').value='';document.getElementById('com-n-det').value='';
+  document.getElementById('com-n-med').value='';document.getElementById('com-n-valor').value='';document.getElementById('com-n-flete').value='';document.getElementById('com-n-fecha').value='';document.getElementById('com-n-det').value='';
   var b=document.getElementById('com-add-btn');if(b)b.textContent='Agregar a la lista';
   var cb=document.getElementById('com-cancel-btn');if(cb)cb.style.display='none';
 }
@@ -2413,8 +2425,8 @@ function renderComResumen(){
   var el=document.getElementById('com-resumen'); if(!el)return;
   var tMt=0,tTot=0,tCob=0,tPag=0,tRes=0,tDesc=0;
   var rows=COM_VEND.map(function(x){
-    var its=(state.comisiones||[]).filter(function(c){return c.vend===x.k&&(+c.mes)===_comSel.m&&(+c.anio)===_comSel.y;});
-    var mt=0,tot=0; its.forEach(function(c){if(_comEst(c)==='cancelada')return;mt+=_comMetros(c.med);tot+=(+c.valor||0);});
+    var its=(state.comisiones||[]).filter(function(c){return c.vend===x.k&&_comEnMes(c);});
+    var mt=0,tot=0; its.forEach(function(c){if(_comEst(c)==='cancelada')return;mt+=_comMetros(c.med);tot+=_comNeto(c);});
     var rate=_comTasa(tot);
     var bruto=Math.round(tot*rate/100);
     var desc=parseFloat((_lget(_comDescKey(x.k),'')||'0').replace(',','.'))||0;
@@ -2442,7 +2454,7 @@ function renderComResumen(){
       '<thead><tr style="background:#19D3E6;color:#083">'+
         '<th style="padding:9px 10px;text-align:left;border:1px solid #fff;color:#044">VENDEDOR</th>'+
         '<th style="padding:9px 10px;text-align:right;border:1px solid #fff;color:#044">MTS</th>'+
-        '<th style="padding:9px 10px;text-align:right;border:1px solid #fff;color:#044">TOTAL</th>'+
+        '<th style="padding:9px 10px;text-align:right;border:1px solid #fff;color:#044">TOTAL s/flete</th>'+
         '<th style="padding:9px 10px;text-align:center;border:1px solid #fff;color:#044">COMISIÓN</th>'+
         '<th style="padding:9px 10px;text-align:right;border:1px solid #fff;color:#044">A COBRAR</th>'+
         '<th style="padding:9px 10px;text-align:right;border:1px solid #fff;color:#044">SE PAGÓ</th>'+
@@ -2489,13 +2501,16 @@ function renderComisiones(){
   var totMt=0,totVal=0;
   var rows=vs.map(function(c){
     var val=(+c.valor||0);
+    var fl=(+c.flete||0);
+    var neto=_comNeto(c);
     var est=_comEst(c);
-    if(est!=='cancelada'){ totVal+=val; totMt+=_comMetros(c.med); } // las canceladas no cuentan para la comisión
+    if(est!=='cancelada'){ totVal+=neto; totMt+=_comMetros(c.med); } // las canceladas no cuentan; se comisiona el neto sin flete
     var col=_COM_COLORES[est]||_COM_COLORES.pendiente;
     var etq=est==='hecha'?'HECHA':(est==='cancelada'?'NO SE HIZO':'PENDIENTE');
     var d=parseFecha(c.fecha); var fv=(!c.fecha||isNaN(d))?'':(String(d.getDate()).padStart(2,'0')+'-'+String(d.getMonth()+1).padStart(2,'0'));
     var medCell=(c.med||'')+(c.det?'<div style="font-size:11px;color:#2A6B2A;font-style:italic;margin-top:2px">'+c.det.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</div>':'');
-    return '<tr style="background:'+col.bg+'"><td style="padding:8px 10px;font-weight:700;color:'+col.txt+';border:1px solid #fff;vertical-align:top">'+etq+'</td><td style="padding:8px 10px;border:1px solid #fff">'+medCell+'</td><td style="padding:8px 10px;text-align:right;border:1px solid #fff;vertical-align:top'+(est==='cancelada'?';text-decoration:line-through;opacity:.7':'')+'">'+fmt(val)+'</td><td style="padding:8px 10px;text-align:center;border:1px solid #fff;vertical-align:top;white-space:nowrap">'+fv+'<span onclick="comEditar(\''+c.id+'\')" title="Editar" style="margin-left:10px;cursor:pointer">✏️</span><span onclick="comEliminar(\''+c.id+'\')" title="Eliminar" style="margin-left:8px;color:#C62828;cursor:pointer;font-weight:900">✕</span></td><td style="padding:8px 6px;border:1px solid #fff;vertical-align:middle">'+_comEstBotones(c)+'</td></tr>';
+    var valCell=fmt(val)+(fl>0?'<div style="font-size:10px;color:#C62828;font-weight:700">− flete '+fmt(fl)+'</div><div style="font-size:11px;color:#1A6B1A;font-weight:700">neto '+fmt(neto)+'</div>':'');
+    return '<tr style="background:'+col.bg+'"><td style="padding:8px 10px;font-weight:700;color:'+col.txt+';border:1px solid #fff;vertical-align:top">'+etq+'</td><td style="padding:8px 10px;border:1px solid #fff">'+medCell+'</td><td style="padding:8px 10px;text-align:right;border:1px solid #fff;vertical-align:top'+(est==='cancelada'?';text-decoration:line-through;opacity:.7':'')+'">'+valCell+'</td><td style="padding:8px 10px;text-align:center;border:1px solid #fff;vertical-align:top;white-space:nowrap">'+fv+'<span onclick="comEditar(\''+c.id+'\')" title="Editar" style="margin-left:10px;cursor:pointer">✏️</span><span onclick="comEliminar(\''+c.id+'\')" title="Eliminar" style="margin-left:8px;color:#C62828;cursor:pointer;font-weight:900">✕</span></td><td style="padding:8px 6px;border:1px solid #fff;vertical-align:middle">'+_comEstBotones(c)+'</td></tr>';
   }).join('');
   if(!vs.length)rows='<tr><td colspan="5" style="padding:18px;text-align:center;color:#999">Todavía no cargaste obras de '+_comNombre(_comSel.v)+' en '+_COM_MESES[_comSel.m].toLowerCase()+' '+_comSel.y+'.</td></tr>';
   var rate=_comTasa(totVal);
